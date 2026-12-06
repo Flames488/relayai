@@ -1,0 +1,57 @@
+const leads = [
+ {name:"Oak & Ember Kitchen",type:"Restaurant",location:"Enugu",opportunity:"Digital menu + repeat-visit rewards",stage:"Draft ready",initials:"OE"},
+ {name:"Cedarview Suites",type:"Hotel",location:"Enugu",opportunity:"Direct booking experience",stage:"Research complete",initials:"CS"},
+ {name:"Bloom Dental Studio",type:"Healthcare",location:"Abuja",opportunity:"Appointment booking + reminders",stage:"Research complete",initials:"BD"},
+ {name:"Northstar Academy",type:"Education",location:"Lagos",opportunity:"Admissions and parent portal",stage:"Contacted",initials:"NA"},
+ {name:"The Daily Grind",type:"Cafe",location:"Enugu",opportunity:"Loyalty and customer retention",stage:"Draft ready",initials:"DG"},
+ {name:"Mira Fashion House",type:"Retail",location:"Port Harcourt",opportunity:"Online catalogue + WhatsApp orders",stage:"Research complete",initials:"MF"}
+];
+const drafts = [
+ {id:1,name:"Oak & Ember Kitchen",type:"Restaurant",subject:"A simple way to bring more guests back",reason:"Their online menu is difficult to find and there is no visible customer loyalty flow. A mobile-friendly menu, opt-in customer list and return-visit rewards could help turn first-time diners into regulars.",message:"Hi Oak & Ember Kitchen, I’m Emmanuel. I came across your restaurant and noticed an opportunity to make it easier for customers to browse your menu and have a reason to come back. I can help set up a simple digital menu with optional customer rewards and reminders, so regulars feel appreciated and you can encourage more repeat visits. Would you be open to seeing a quick example?"},
+ {id:2,name:"The Daily Grind",type:"Cafe",subject:"Make regular customers feel recognised",reason:"The cafe could benefit from a simple loyalty experience that remembers customer preferences and gives people a reason to return.",message:"Hi The Daily Grind, I’m Emmanuel. I had an idea that could make your regular customers feel more appreciated: a simple digital loyalty experience with rewards and occasional personalised updates. It can help encourage repeat visits without making things complicated for your staff. Would you be interested in a quick look?"},
+ {id:3,name:"Cedarview Suites",type:"Hotel",subject:"A smoother direct booking experience",reason:"A clearer mobile booking journey may reduce friction for guests trying to enquire or reserve directly.",message:"Hi Cedarview Suites, I’m Emmanuel. I noticed an opportunity to make it easier for guests to discover your rooms and send booking enquiries from their phones. I build practical web tools that simplify that process and help businesses handle enquiries more smoothly. Would it be useful if I shared a short concept?"}
+];
+const conversations = [
+ {name:"Bloom Dental Studio",status:"Asked for more details",time:"Today · 10:42 AM",preview:"Could you send us an example of how the booking flow works?",messages:[["out","Hi Bloom Dental Studio, I’m Emmanuel. I noticed a possible opportunity to make appointment booking and reminders easier for patients."],["in","Could you send us an example of how the booking flow works?"]]},
+ {name:"Northstar Academy",status:"Interested",time:"Yesterday",preview:"Please share the features and estimated cost.",messages:[["out","I had an idea for making admissions enquiries and parent updates easier to manage."],["in","Please share the features and estimated cost."]]},
+ {name:"Oak & Ember Kitchen",status:"Awaiting reply",time:"Dec 3",preview:"Initial message sent after approval.",messages:[["out","I can help set up a simple digital menu with optional customer rewards and reminders."]]}
+];
+const agents = [
+ ["Discovery agent","⌕","purple","Find businesses that match your target industries and service criteria.","Idle","Scans permitted public sources and records useful lead details."],
+ ["Research agent","◈","blue","Understand each business before suggesting a service.","Idle","Checks public web presence, customer journey and visible opportunities."],
+ ["Solution architect","⌘","orange","Match the business problem to a practical service offer.","Ready","Suggests a focused solution, expected outcome and realistic scope."],
+ ["Outreach agent","✎","orange","Prepare concise, personalised messages for your approval.","Needs review","Creates drafts based on verified context. It cannot send without approval."],
+ ["Follow-up agent","↻","green","Track approved outreach and recommend sensible follow-ups.","Paused","Uses durable schedules and respects opt-outs and contact preferences."],
+ ["Conversation agent","☷","blue","Classify replies and recommend the next response.","Monitoring","Flags interest, objections, requests for details and opt-out messages."]
+];
+let selectedDraft = 1, selectedConversation = 0, allPaused = false;
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+function toast(message){const t=$("#toast");if(!t)return;t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400)}
+function jump(view){$$(".view-panel").forEach(p=>p.classList.toggle("active",p.id===`view-${view}`));$$(".side-nav a").forEach(a=>a.classList.toggle("active",a.dataset.view===view));$("#pageTitle").textContent=view.charAt(0).toUpperCase()+view.slice(1);$("#sidebar")?.classList.remove("open");$("#sidebarBackdrop")?.classList.remove("visible");window.location.hash=view}
+function stageClass(s){return s==="Draft ready"?"ready":s==="Contacted"?"contacted":"researched"}
+function leadRow(l,action=false){return `<tr><td><div class="business-cell"><span class="business-avatar">${l.initials}</span><div><strong>${l.name}</strong><small>${l.type}</small></div></div></td><td>${l.type}</td><td>${l.location||"—"}</td><td>${l.opportunity}</td><td><span class="stage ${stageClass(l.stage)}">${l.stage}</span></td>${action?`<td><button class="table-action" data-jump="approvals">Review →</button></td>`:""}</tr>`}
+function renderLeads(){const priority=$("#priorityLeads");if(priority)priority.innerHTML=leads.slice(0,4).map(l=>leadRow(l,true)).join("");const table=$("#leadsTable");if(table){const q=($("#leadSearch")?.value||"").toLowerCase(),f=$("#leadFilter")?.value||"all";table.innerHTML=leads.filter(l=>(f==="all"||l.stage===f)&&`${l.name} ${l.type} ${l.location} ${l.opportunity}`.toLowerCase().includes(q)).map(l=>leadRow(l)).join("")||`<tr><td colspan="5">No matching leads found.</td></tr>`}}
+function renderApprovals(){const list=$("#approvalList");if(!list)return;list.innerHTML=drafts.map(d=>`<div class="approval-item ${d.id===selectedDraft?"active":""}" data-draft="${d.id}"><strong>${d.name}</strong><small>${d.type} · Needs approval</small><p>${d.subject}</p></div>`).join("");const d=drafts.find(x=>x.id===selectedDraft)||drafts[0];$("#approvalDetail").innerHTML=`<div class="draft-top"><div><h2>${d.name}</h2><p>${d.type} · Personalised email draft · Not sent</p></div><span class="stage ready">Pending review</span></div><div class="draft-context"><b>WHY THIS BUSINESS?</b><p>${d.reason}</p></div><label class="eyebrow" for="draftMessage">PROPOSED MESSAGE</label><textarea class="draft-message" id="draftMessage">${d.message}</textarea><div class="draft-actions"><button class="small-action approve" id="approveDraft">✓ Approve draft</button><button class="small-action" id="saveDraft">Save edits</button><button class="small-action" id="rejectDraft">Reject</button></div>`;$("#approveDraft").onclick=()=>toast("Demo only: approval recorded locally. No message was sent.");$("#saveDraft").onclick=()=>{d.message=$("#draftMessage").value;toast("Draft edits saved in this demo session.")};$("#rejectDraft").onclick=()=>{toast("Draft rejected in this demo session.");drafts.splice(drafts.findIndex(x=>x.id===d.id),1);selectedDraft=drafts[0]?.id||0;renderApprovals()}}
+function renderConversations(){const list=$("#conversationList");if(!list)return;list.innerHTML=conversations.map((c,i)=>`<div class="conversation-item ${i===selectedConversation?"active":""}" data-conversation="${i}"><strong>${c.name}</strong><small>${c.status} · ${c.time}</small><p>${c.preview}</p></div>`).join("");const c=conversations[selectedConversation];$("#conversationDetail").innerHTML=c?`<h3>${c.name}</h3><p class="sub">${c.status} · Demo conversation</p>${c.messages.map(m=>`<div class="message-bubble ${m[0]==="in"?"incoming":""}">${m[1]}</div>`).join("")}<button class="small-action" id="replyDemo">Prepare a reply</button>`:`<div class="empty-state"><h3>No conversations yet</h3></div>`;$("#replyDemo")?.addEventListener("click",()=>toast("Reply drafting is a visual demo only."))}
+function renderAgents(){const el=$("#agentCards");if(!el)return;el.innerHTML=agents.map(a=>`<article class="agent-card"><div class="agent-card-head"><span class="agent-icon ${a[2]}">${a[1]}</span><div><h3>${a[0]}</h3><small>${a[4]}</small></div></div><p>${a[3]} ${a[5]}</p><div class="agent-card-foot"><span>● ${allPaused?"Paused":a[4]}</span><span>Configuration available in backend</span></div></article>`).join("")}
+function renderActivity(){const el=$("#activityFeed");if(!el)return;const items=[["Approval required is enabled","Outreach protection setting is active.","Just now"],["New sample leads added","Oak & Ember Kitchen and other demo records are available.","Today · 9:18 AM"],["Research completed","Three sample business profiles were prepared.","Today · 8:52 AM"],["Workspace initialised","Relay demo environment loaded.","Today · 8:30 AM"]];el.innerHTML=items.map(i=>`<div class="activity-item"><i class="activity-dot"></i><div><strong>${i[0]}</strong><p>${i[1]}</p><time>${i[2]}</time></div></div>`).join("")}
+document.addEventListener("DOMContentLoaded",()=>{
+  renderLeads();renderApprovals();renderConversations();renderAgents();renderActivity();
+  document.addEventListener("click",e=>{
+    const nav=e.target.closest("[data-view]");if(nav){e.preventDefault();jump(nav.dataset.view)}
+    const j=e.target.closest("[data-jump]");if(j)jump(j.dataset.jump);
+    const ap=e.target.closest("[data-draft]");if(ap){selectedDraft=Number(ap.dataset.draft);renderApprovals()}
+    const cv=e.target.closest("[data-conversation]");if(cv){selectedConversation=Number(cv.dataset.conversation);renderConversations()}
+  });
+  $("#leadSearch")?.addEventListener("input",renderLeads);$("#leadFilter")?.addEventListener("change",renderLeads);
+  $("#discoverBtn")?.addEventListener("click",()=>toast("Discovery is simulated. Connect the backend to find real businesses."));
+  $("#addLeadBtn")?.addEventListener("click",()=>{leads.unshift({name:"New Sample Business",type:"Local business",location:"Enugu",opportunity:"Website and customer journey review",stage:"Research complete",initials:"NS"});renderLeads();toast("Sample lead added.")});
+  $("#pauseAll")?.addEventListener("click",()=>{allPaused=!allPaused;$("#pauseAll").textContent=allPaused?"▶ Resume all agents":"Ⅱ Pause all agents";renderAgents();toast(allPaused?"Demo agents paused.":"Demo agents resumed.")});
+  const sidebar = $("#sidebar"), backdrop = $("#sidebarBackdrop");
+  const closeSidebar = () => { sidebar?.classList.remove("open"); backdrop?.classList.remove("visible"); };
+  $("#sidebarToggle")?.addEventListener("click",()=>{ sidebar?.classList.toggle("open"); backdrop?.classList.toggle("visible", sidebar?.classList.contains("open")); });
+  backdrop?.addEventListener("click", closeSidebar);
+  document.addEventListener("keydown", e => { if(e.key === "Escape") closeSidebar(); });
+  if(location.hash){const v=location.hash.slice(1);if($("#view-"+v))jump(v)}
+});

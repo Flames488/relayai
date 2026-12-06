@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="Relay — a private business development workspace." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/relay-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/relay-192.png" />
+  <title>Command Centre — Relay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="dashboard-page">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand sidebar-brand" href="index.html"><span class="brand-mark">r</span><span>relay<span class="brand-dot">.</span></span></a>
+    <div class="workspace-label">WORKSPACE</div>
+    <nav class="side-nav">
+      <a class="active" href="#overview" data-view="overview"><span>◫</span> Overview</a>
+      <a href="#leads" data-view="leads"><span>⌕</span> Leads <em>12</em></a>
+      <a href="#approvals" data-view="approvals"><span>✓</span> Approvals <em class="alert-count">5</em></a>
+      <a href="#conversations" data-view="conversations"><span>☷</span> Conversations</a>
+      <a href="#agents" data-view="agents"><span>◈</span> AI agents</a>
+    </nav>
+    <div class="workspace-label side-spacer">MANAGE</div>
+    <nav class="side-nav">
+      <a href="#activity" data-view="activity"><span>◷</span> Activity log</a>
+      <a href="#settings" data-view="settings"><span>⚙</span> Settings</a>
+    </nav>
+    <div class="sidebar-bottom"><div class="system-card"><div class="system-card-top"><span class="status-dot"></span> System status</div><strong>All systems normal</strong><small>Demo environment · No live agents</small></div><div class="profile-row"><div class="profile-avatar">F</div><div><strong>Flames</strong><small>Workspace owner</small></div><button title="Profile options">···</button></div></div>
+  </aside>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <main class="dashboard-main">
+    <header class="dash-topbar"><button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">☰</button><div class="breadcrumb">Workspace <span>/</span> <strong id="pageTitle">Overview</strong></div><div class="topbar-actions"><button class="button button-ghost button-small install-button" id="installApp" type="button">↓ Install app</button><span class="demo-pill"><i></i> DEMO MODE</span><button class="icon-button" title="Notifications">♧<i></i></button><div class="top-avatar">F</div></div></header>
+
+    <div class="dashboard-content">
+      <section class="view-panel active" id="view-overview">
+        <div class="page-intro"><div><div class="eyebrow">SUNDAY, DECEMBER 6, 2026</div><h1>Good morning, Flames <span>✦</span></h1><p>Here’s what’s happening across your business pipeline.</p></div><button class="button button-primary" id="discoverBtn">＋ Find businesses</button></div>
+        <div class="stat-grid">
+          <article class="stat-card"><div class="stat-top"><span>Total leads</span><span class="stat-icon violet">⌕</span></div><strong>128</strong><small><b class="positive">↑ 18%</b> vs last 30 days</small><div class="sparkline"><i style="height:24%"></i><i style="height:38%"></i><i style="height:32%"></i><i style="height:58%"></i><i style="height:46%"></i><i style="height:76%"></i><i style="height:66%"></i><i style="height:92%"></i></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Awaiting approval</span><span class="stat-icon orange">✓</span></div><strong>05</strong><small><b class="neutral">Needs your review</b></small><div class="stat-bottom-link" data-jump="approvals">Review drafts <span>→</span></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Messages sent</span><span class="stat-icon blue">↗</span></div><strong>64</strong><small><b class="positive">↑ 12%</b> vs last 30 days</small><div class="stat-bottom-link" data-jump="conversations">View conversations <span>→</span></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Replies received</span><span class="stat-icon green">☷</span></div><strong>17</strong><small><b class="positive">26.5%</b> reply rate</small><div class="stat-bottom-link" data-jump="conversations">Open inbox <span>→</span></div></article>
+        </div>
+        <div class="overview-grid">
+          <article class="panel pipeline-panel"><div class="panel-heading"><div><h2>Lead pipeline</h2><p>How opportunities are moving through your workflow</p></div><button class="text-button" data-jump="leads">View all leads →</button></div><div class="pipeline-bars"><div class="bar-item"><div><span>Discovered</span><b>128</b></div><div class="bar-track"><i style="width:100%"></i></div></div><div class="bar-item"><div><span>Researched</span><b>96</b></div><div class="bar-track"><i style="width:75%"></i></div></div><div class="bar-item"><div><span>Draft prepared</span><b>72</b></div><div class="bar-track"><i style="width:56%"></i></div></div><div class="bar-item"><div><span>Approved / sent</span><b>64</b></div><div class="bar-track"><i style="width:50%"></i></div></div><div class="bar-item"><div><span>Replied</span><b>17</b></div><div class="bar-track"><i style="width:13%"></i></div></div></div><div class="chart-legend"><span><i></i> Leads by stage · Sample data</span><span>Last 30 days</span></div></article>
+          <article class="panel agent-panel"><div class="panel-heading"><div><h2>Agent activity</h2><p>Current system overview</p></div><button class="more-button">···</button></div><div class="agent-list"><div class="agent-item"><span class="agent-icon purple">⌕</span><div><strong>Discovery agent</strong><small>Finding suitable businesses</small></div><span class="agent-state idle">Idle</span></div><div class="agent-item"><span class="agent-icon blue">◈</span><div><strong>Research agent</strong><small>Enriching lead profiles</small></div><span class="agent-state idle">Idle</span></div><div class="agent-item"><span class="agent-icon orange">✎</span><div><strong>Outreach agent</strong><small>Preparing message drafts</small></div><span class="agent-state review">Review</span></div><div class="agent-item"><span class="agent-icon green">↻</span><div><strong>Follow-up agent</strong><small>Monitoring due follow-ups</small></div><span class="agent-state paused">Paused</span></div></div><div class="agent-note"><span>ⓘ</span> Agents are simulated in this visual demo. Connect your backend to enable them.</div></article>
+        </div>
+        <article class="panel recent-panel"><div class="panel-heading"><div><h2>Priority leads</h2><p>Businesses with outreach drafts ready for your attention</p></div><button class="text-button" data-jump="leads">See all leads →</button></div><div class="table-wrap"><table><thead><tr><th>BUSINESS</th><th>INDUSTRY</th><th>OPPORTUNITY</th><th>STAGE</th><th></th></tr></thead><tbody id="priorityLeads"></tbody></table></div></article>
+      </section>
+
+      <section class="view-panel" id="view-leads"><div class="page-intro"><div><div class="eyebrow">YOUR PROSPECT DATABASE</div><h1>Leads</h1><p>Businesses discovered and researched by your system.</p></div><button class="button button-primary" id="addLeadBtn">＋ Add sample lead</button></div><div class="toolbar"><div class="search-box">⌕ <input id="leadSearch" placeholder="Search businesses or industries..." /></div><select id="leadFilter"><option value="all">All stages</option><option>Research complete</option><option>Draft ready</option><option>Contacted</option></select></div><article class="panel"><div class="table-wrap"><table><thead><tr><th>BUSINESS</th><th>INDUSTRY</th><th>LOCATION</th><th>OPPORTUNITY</th><th>STAGE</th></tr></thead><tbody id="leadsTable"></tbody></table></div></article></section>
+
+      <section class="view-panel" id="view-approvals"><div class="page-intro"><div><div class="eyebrow">YOUR FINAL CHECK</div><h1>Message approvals</h1><p>Review every message before it leaves your workspace.</p></div><span class="demo-pill"><i></i> APPROVAL REQUIRED</span></div><div class="approval-layout"><div class="approval-list panel" id="approvalList"></div><div class="approval-detail panel" id="approvalDetail"><div class="empty-state"><div>✎</div><h3>Select a draft</h3><p>Choose a message to review its research and proposed outreach.</p></div></div></div></section>
+
+      <section class="view-panel" id="view-conversations"><div class="page-intro"><div><div class="eyebrow">RELATIONSHIPS, NOT JUST SENDS</div><h1>Conversations</h1><p>Keep track of replies and the next useful action.</p></div></div><div class="conversation-layout panel"><div class="conversation-list" id="conversationList"></div><div class="conversation-detail" id="conversationDetail"><div class="empty-state"><div>☷</div><h3>Your conversations</h3><p>Select a business to view the conversation preview.</p></div></div></div></section>
+
+      <section class="view-panel" id="view-agents"><div class="page-intro"><div><div class="eyebrow">THE WORKERS BEHIND THE WORKFLOW</div><h1>AI agents</h1><p>Understand what each agent is responsible for.</p></div><button class="button button-ghost" id="pauseAll">Ⅱ Pause all agents</button></div><div class="agent-cards" id="agentCards"></div></section>
+
+      <section class="view-panel" id="view-activity"><div class="page-intro"><div><div class="eyebrow">TRANSPARENCY</div><h1>Activity log</h1><p>A sample audit trail of important workspace actions.</p></div></div><article class="panel activity-panel" id="activityFeed"></article></section>
+
+      <section class="view-panel" id="view-settings"><div class="page-intro"><div><div class="eyebrow">WORKSPACE CONFIGURATION</div><h1>Settings</h1><p>Manage your integrations and operating preferences.</p></div></div><div class="settings-grid"><article class="panel settings-card"><h2>Outreach rules</h2><p>Choose how messages are handled.</p><label class="setting-line"><span><b>Require approval before sending</b><small>Recommended. Every first message needs your approval.</small></span><input type="checkbox" checked disabled /></label><label class="setting-line"><span><b>Require approval for follow-ups</b><small>Keep follow-up messages under your control.</small></span><input type="checkbox" checked disabled /></label><label class="setting-line"><span><b>Pause outreach automatically</b><small>Pause when a lead opts out or requests no contact.</small></span><input type="checkbox" checked disabled /></label></article><article class="panel settings-card"><h2>Connected services</h2><p>Demo connection status. No credentials are connected.</p><div class="integration-line"><span class="integration-logo">✳</span><div><b>Grok / xAI API</b><small>AI reasoning provider</small></div><span class="connection-state">Not connected</span></div><div class="integration-line"><span class="integration-logo telegram">➤</span><div><b>Telegram</b><small>Private approval bot</small></div><span class="connection-state">Not connected</span></div><div class="integration-line"><span class="integration-logo mail">✉</span><div><b>Resend</b><small>Email delivery</small></div><span class="connection-state">Not connected</span></div><div class="integration-line"><span class="integration-logo db">▤</span><div><b>Supabase</b><small>Database and durable state</small></div><span class="connection-state">Not connected</span></div></article><article class="panel settings-card wide"><h2>Hosting & reliability</h2><p>Recommended behaviour for the Render deployment.</p><div class="reliability-note"><b>Health endpoint</b><code>GET /health</code><span>Return a lightweight process status and timestamp. Keep it fast and avoid expensive database work.</span></div><div class="reliability-note"><b>Optional external monitoring</b><span>UptimeRobot can check the health endpoint at its available interval. This may generate inbound requests that reduce idle spin-down, but it is not a Render guarantee and must not be treated as always-on hosting.</span></div><div class="reliability-note"><b>Critical background jobs</b><span>Persist jobs and schedules in Supabase. Use a paid always-on worker or suitable VPS when reliable 24/7 execution is required.</span></div></article></div></section>
+    </div>
+    <footer class="dash-footer"><span>Relay workspace · Private admin</span><span>Demo data only · Backend not connected</span></footer>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="js/main.js"></script>
+  <script src="js/pwa.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
