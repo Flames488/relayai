@@ -1,6 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { DashboardLayout } from "./layouts/DashboardLayout";
+import { ActivityPage } from "./pages/ActivityPage";
 import { LandingPage } from "./pages/LandingPage";
+import { LeadDetailPage } from "./pages/LeadDetailPage";
+import { LeadsPage } from "./pages/LeadsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 
@@ -11,8 +15,13 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route element={<ProtectedRoute />}>
-          <Route path="/app" element={<Navigate to="/app/overview" replace />} />
-          <Route path="/app/overview" element={<OverviewPage />} />
+          <Route path="/app" element={<DashboardLayout />}>
+            <Route index element={<Navigate to="/app/overview" replace />} />
+            <Route path="overview" element={<OverviewPage />} />
+            <Route path="leads" element={<LeadsPage />} />
+            <Route path="leads/:leadId" element={<LeadDetailPage />} />
+            <Route path="activity" element={<ActivityPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -4,13 +4,21 @@ import logging
 import time
 import uuid
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.health import router as root_health_router
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.integrations.deps import init_repository
+from app.integrations.repository import (
+    ConflictError,
+    DuplicateLeadError,
+    NotFoundError,
+    RepositoryError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +29,13 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs" if settings.environment == "development" else None,
         redoc_url="/redoc" if settings.environment == "development" else None,
         openapi_url="/openapi.json" if settings.environment == "development" else None,
     )
+    app.state.settings = settings
+    app.state.repository = init_repository(settings)
 
     if settings_override is not None:
         app.dependency_overrides[get_settings] = lambda: settings_override
@@ -37,6 +47,33 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
     )
+
+    @app.exception_handler(DuplicateLeadError)
+    async def duplicate_lead_handler(_request: Request, exc: DuplicateLeadError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": str(exc),
+                "existing_lead_id": exc.existing_lead_id,
+                "match_reason": exc.match_reason,
+            },
+        )
+
+    @app.exception_handler(NotFoundError)
+    async def not_found_handler(_request: Request, exc: NotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": str(exc)})
+
+    @app.exception_handler(ConflictError)
+    async def conflict_handler(_request: Request, exc: ConflictError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"detail": str(exc)})
+
+    @app.exception_handler(RepositoryError)
+    async def repo_error_handler(_request: Request, exc: RepositoryError) -> JSONResponse:
+        logger.error("Storage error: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            content={"detail": "Database operation failed."},
+        )
 
     @app.middleware("http")
     async def request_context_and_headers(request: Request, call_next) -> Response:

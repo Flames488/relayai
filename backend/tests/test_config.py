@@ -40,6 +40,21 @@ def test_production_requires_totp_secret_when_totp_enabled() -> None:
             cookie_secure=True,
             totp_enabled=True,
             owner_totp_secret="",
+            supabase_url="https://example.supabase.co",
+            supabase_service_role_key="service-role-key",
+        )
+
+
+def test_production_requires_supabase_credentials() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            environment="production",
+            session_secret="test-session-secret-minimum-32-characters-long",
+            csrf_secret="test-csrf-secret-minimum-32-characters-long",
+            owner_email="owner@relay.local",
+            owner_password_hash="$argon2id$example",
+            cookie_secure=True,
+            totp_enabled=False,
         )
 
 

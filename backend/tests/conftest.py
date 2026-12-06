@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -24,7 +26,7 @@ def reset_security_state() -> None:
 
 
 @pytest.fixture
-def base_settings() -> Settings:
+def base_settings(tmp_path: Path) -> Settings:
     return Settings(
         environment="development",
         session_secret="test-session-secret-minimum-32-characters-long",
@@ -38,6 +40,7 @@ def base_settings() -> Settings:
         login_max_attempts=3,
         login_window_seconds=300,
         login_lockout_seconds=60,
+        dev_sqlite_path=str(tmp_path / "relay_test.db"),
     )
 
 

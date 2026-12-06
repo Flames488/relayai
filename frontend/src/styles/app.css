@@ -121,7 +121,11 @@ h2 {
   font-size: 0.9rem;
 }
 
-.field input {
+.field input,
+.field select,
+.field textarea,
+.search-input,
+.stage-select {
   width: 100%;
   padding: 10px 12px;
   border-radius: 8px;
@@ -129,6 +133,76 @@ h2 {
   background: #0d1526;
   color: var(--text);
   font: inherit;
+}
+
+.dash-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nav-pill {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.nav-pill.active,
+.nav-pill:hover {
+  color: var(--text);
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbar-row {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 12px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+
+.data-table th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.small {
+  font-size: 0.8rem;
+}
+
+@media (max-width: 700px) {
+  .toolbar-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .checkbox-row {

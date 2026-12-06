@@ -15,6 +15,9 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+backend/data/
+*.db
+*.sqlite3
 
 # Node / React / Vite
 frontend/node_modules/

@@ -22,6 +22,7 @@ export interface SystemReadiness {
   status: string;
   phase: string;
   environment: string;
+  storage_backend: string;
   owner_email: string;
   timestamp: string;
   integrations: {

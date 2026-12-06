@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     login_window_seconds: int = Field(default=300, ge=30, le=3600)
     login_lockout_seconds: int = Field(default=900, ge=60, le=86400)
 
+    # Local dev durable fallback (ignored when Supabase is configured; blocked in production)
+    dev_sqlite_path: str = "data/relay_dev.db"
+
     # Backend-only integration configuration (populated in later phases)
     supabase_url: str = ""
     supabase_anon_key: str = ""
@@ -72,6 +75,10 @@ class Settings(BaseSettings):
                 raise ValueError("COOKIE_SECURE must be true in production.")
             if self.totp_enabled and not self.owner_totp_secret.strip():
                 raise ValueError("OWNER_TOTP_SECRET is required when TOTP_ENABLED=true in production.")
+            if not self.supabase_url.strip() or not self.supabase_service_role_key.strip():
+                raise ValueError(
+                    "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in production."
+                )
         else:
             if not self.session_secret.strip():
                 self._ephemeral_session_secret = secrets.token_urlsafe(48)
@@ -94,6 +101,12 @@ class Settings(BaseSettings):
     @property
     def recovery_code_hash_list(self) -> list[str]:
         return [item.strip().lower() for item in self.owner_recovery_code_hashes.split(",") if item.strip()]
+
+    @property
+    def storage_backend(self) -> Literal["supabase", "sqlite_dev"]:
+        if self.supabase_url.strip() and self.supabase_service_role_key.strip():
+            return "supabase"
+        return "sqlite_dev"
 
     @property
     def integration_readiness(self) -> dict[str, bool]:

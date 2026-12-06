@@ -1,0 +1,197 @@
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+WebsiteStatus = Literal["unknown", "not_found", "has_website", "outdated", "opportunity"]
+LeadStage = Literal[
+    "discovered",
+    "needs_review",
+    "researched",
+    "qualified",
+    "draft_ready",
+    "approved",
+    "contacted",
+    "replied",
+    "rejected",
+    "suppressed",
+]
+DraftStatus = Literal["draft", "needs_review", "approved", "rejected", "sent", "failed"]
+ApprovalStatus = Literal["pending", "approved", "rejected", "expired", "invalidated", "consumed"]
+TaskStatus = Literal[
+    "queued",
+    "processing",
+    "completed",
+    "retryable_failed",
+    "permanently_failed",
+    "cancelled",
+]
+
+
+class LeadCreate(BaseModel):
+    business_name: str = Field(min_length=2, max_length=200)
+    category: str = Field(default="", max_length=120)
+    location: str = Field(default="", max_length=160)
+    source_name: str = Field(default="manual", min_length=1, max_length=80)
+    source_url: str | None = Field(default=None, max_length=500)
+    provider_id: str | None = Field(default=None, max_length=200)
+    contact_channel: Literal["email"] = "email"
+    contact_email: str | None = Field(default=None, max_length=254)
+    contact_phone: str | None = Field(default=None, max_length=40)
+    website_url: str | None = Field(default=None, max_length=500)
+    website_status: WebsiteStatus = "unknown"
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
+    score: float | None = Field(default=None, ge=0, le=100)
+    stage: LeadStage = "discovered"
+    notes: str = Field(default="", max_length=4000)
+
+
+class LeadUpdate(BaseModel):
+    business_name: str | None = Field(default=None, min_length=2, max_length=200)
+    category: str | None = Field(default=None, max_length=120)
+    location: str | None = Field(default=None, max_length=160)
+    source_url: str | None = Field(default=None, max_length=500)
+    contact_email: str | None = Field(default=None, max_length=254)
+    contact_phone: str | None = Field(default=None, max_length=40)
+    website_url: str | None = Field(default=None, max_length=500)
+    website_status: WebsiteStatus | None = None
+    evidence: list[dict[str, Any]] | None = None
+    score: float | None = Field(default=None, ge=0, le=100)
+    stage: LeadStage | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+
+
+class LeadOut(BaseModel):
+    id: str
+    business_name: str
+    normalized_name: str
+    category: str
+    location: str
+    source_name: str
+    source_url: str | None
+    provider_id: str | None
+    contact_channel: str
+    contact_email: str | None
+    contact_phone: str | None
+    website_url: str | None
+    domain: str | None
+    website_status: WebsiteStatus
+    evidence: list[dict[str, Any]]
+    score: float | None
+    stage: LeadStage
+    notes: str
+    created_at: str
+    updated_at: str
+
+
+class LeadListResponse(BaseModel):
+    items: list[LeadOut]
+    total: int
+
+
+class DraftCreate(BaseModel):
+    lead_id: str = Field(min_length=1, max_length=64)
+    channel: Literal["email"] = "email"
+    recipient: str = Field(min_length=3, max_length=254)
+    subject: str = Field(default="", max_length=200)
+    body: str = Field(min_length=1, max_length=4000)
+    evidence_summary: str = Field(default="", max_length=2000)
+
+
+class DraftUpdate(BaseModel):
+    recipient: str | None = Field(default=None, min_length=3, max_length=254)
+    subject: str | None = Field(default=None, max_length=200)
+    body: str | None = Field(default=None, min_length=1, max_length=4000)
+    evidence_summary: str | None = Field(default=None, max_length=2000)
+
+
+class DraftOut(BaseModel):
+    id: str
+    lead_id: str
+    research_run_id: str | None
+    channel: str
+    recipient: str
+    subject: str
+    body: str
+    version: int
+    evidence_summary: str
+    status: DraftStatus
+    created_at: str
+    updated_at: str
+
+
+class ApprovalCreate(BaseModel):
+    draft_id: str = Field(min_length=1, max_length=64)
+    expires_in_minutes: int = Field(default=60, ge=5, le=10080)
+
+
+class ApprovalDecisionRequest(BaseModel):
+    decision: Literal["approve", "reject"]
+
+
+class ApprovalOut(BaseModel):
+    id: str
+    draft_id: str
+    lead_id: str
+    channel: str
+    recipient: str
+    approved_message_version: int
+    exact_subject_snapshot: str
+    exact_body_snapshot: str
+    status: ApprovalStatus
+    approver_type: str | None
+    approver_id: str | None
+    expires_at: str
+    decided_at: str | None
+    created_at: str
+
+
+class LeadDetailResponse(BaseModel):
+    lead: LeadOut
+    drafts: list[DraftOut]
+    approvals: list[ApprovalOut]
+    activity: list[AuditLogOut]
+
+
+class AuditLogOut(BaseModel):
+    id: str
+    actor_type: str
+    actor_id: str
+    action: str
+    entity_type: str
+    entity_id: str
+    metadata: dict[str, Any]
+    created_at: str
+
+
+class AuditLogListResponse(BaseModel):
+    items: list[AuditLogOut]
+
+
+class SettingUpdate(BaseModel):
+    value: dict[str, Any]
+
+
+class SettingOut(BaseModel):
+    key: str
+    value: dict[str, Any]
+    updated_by: str
+    updated_at: str
+
+
+class AgentTaskOut(BaseModel):
+    id: str
+    task_type: str
+    lead_id: str | None
+    payload: dict[str, Any]
+    status: TaskStatus
+    idempotency_key: str
+    lease_owner: str | None
+    lease_expires_at: str | None
+    attempt_count: int
+    max_attempts: int
+    next_run_at: str
+    last_error: str | None
+    created_at: str
+    updated_at: str

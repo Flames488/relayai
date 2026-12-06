@@ -30,3 +30,7 @@ services:
         sync: false
       - key: OWNER_RECOVERY_CODE_HASHES
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

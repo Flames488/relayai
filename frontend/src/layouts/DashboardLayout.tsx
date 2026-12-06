@@ -1,0 +1,41 @@
+import { NavLink, Outlet, useNavigate, useOutletContext } from "react-router-dom";
+import { logoutOwner, OwnerSession } from "../api/auth";
+
+export function DashboardLayout() {
+  const session = useOutletContext<OwnerSession>();
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+    await logoutOwner();
+    navigate("/login", { replace: true });
+  }
+
+  return (
+    <main className="dashboard-shell">
+      <header className="top-nav">
+        <div className="brand">
+          <span className="brand-dot" aria-hidden="true" />
+          <span>Relay Command Centre</span>
+        </div>
+        <nav className="dash-links" aria-label="Workspace navigation">
+          <NavLink to="/app/overview" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
+            Overview
+          </NavLink>
+          <NavLink to="/app/leads" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
+            Leads
+          </NavLink>
+          <NavLink to="/app/activity" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
+            Activity
+          </NavLink>
+        </nav>
+        <div className="nav-actions">
+          <span className="pill">{session.owner_email}</span>
+          <button className="btn btn-ghost" type="button" onClick={handleLogout}>
+            Sign out
+          </button>
+        </div>
+      </header>
+      <Outlet context={session} />
+    </main>
+  );
+}

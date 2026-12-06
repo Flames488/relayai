@@ -16,6 +16,7 @@ class ReadinessResponse(BaseModel):
     status: str
     phase: str
     environment: str
+    storage_backend: str
     owner_email: str
     timestamp: str
     integrations: dict[str, bool]
@@ -30,10 +31,11 @@ def system_readiness(
     """Owner-only system readiness summary (never exposes secrets or DB contents)."""
     return ReadinessResponse(
         status="ok",
-        phase="phase_1_foundation",
+        phase="phase_2_database_and_core_api",
         environment=settings.environment,
+        storage_backend=settings.storage_backend,
         owner_email=owner.email,
         timestamp=datetime.now(UTC).isoformat(),
         integrations=settings.integration_readiness,
-        render_notes="Free web services sleep after 15m idle; durable state belongs in Supabase (Phase 2).",
+        render_notes="Free web services sleep after 15m idle; durable state belongs in Supabase.",
     )
