@@ -1,0 +1,70 @@
+import { apiRequest, clearCachedCsrfToken } from "./client";
+
+export interface LoginResult {
+  authenticated: boolean;
+  requires_totp: boolean;
+  owner_email: string | null;
+}
+
+export interface OwnerSession {
+  authenticated: boolean;
+  owner_email: string;
+  environment: string;
+  totp_enabled: boolean;
+}
+
+export interface HealthStatus {
+  status: string;
+  timestamp: string;
+}
+
+export interface SystemReadiness {
+  status: string;
+  phase: string;
+  environment: string;
+  owner_email: string;
+  timestamp: string;
+  integrations: {
+    supabase_configured: boolean;
+    xai_configured: boolean;
+    resend_configured: boolean;
+    telegram_configured: boolean;
+  };
+  render_notes: string;
+}
+
+export function fetchHealth(): Promise<HealthStatus> {
+  return apiRequest<HealthStatus>("/health");
+}
+
+export function fetchCurrentOwner(): Promise<OwnerSession> {
+  return apiRequest<OwnerSession>("/api/v1/auth/me");
+}
+
+export function loginOwner(email: string, password: string): Promise<LoginResult> {
+  return apiRequest<LoginResult>("/api/v1/auth/login", {
+    method: "POST",
+    requireCsrf: true,
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function verifyTwoFactor(code: string, isRecoveryCode: boolean): Promise<LoginResult> {
+  return apiRequest<LoginResult>("/api/v1/auth/verify-2fa", {
+    method: "POST",
+    requireCsrf: true,
+    body: JSON.stringify({ code, is_recovery_code: isRecoveryCode }),
+  });
+}
+
+export async function logoutOwner(): Promise<void> {
+  await apiRequest<void>("/api/v1/auth/logout", {
+    method: "POST",
+    requireCsrf: true,
+  });
+  clearCachedCsrfToken();
+}
+
+export function fetchSystemReadiness(): Promise<SystemReadiness> {
+  return apiRequest<SystemReadiness>("/api/v1/system/readiness");
+}
