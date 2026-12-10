@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from app.integrations.repository import RelayRepository
 from app.integrations.xai_client import AIResponseError, XAIClient
 from app.schemas.outreach import DraftGenerationOutput
+from app.services.system_control import ensure_not_paused
 
 
 class OutreachGenerationError(Exception):
@@ -39,6 +40,7 @@ class OutreachService:
         self._sender_name = sender_name.strip() or "Emmanuel"
 
     def generate(self, *, lead_id: str, actor_id: str) -> dict[str, Any]:
+        ensure_not_paused(self._repo)
         lead = self._repo.get_lead(lead_id)
         recipient = (lead.get("contact_email") or "").strip()
         if not recipient:

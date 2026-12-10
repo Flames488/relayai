@@ -5,6 +5,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.integrations.repository import RelayRepository
+from app.services.system_control import ensure_not_paused
 
 
 class FollowupError(Exception):
@@ -28,6 +29,7 @@ class FollowupService:
         }
 
     def schedule(self, *, lead_id: str, actor_id: str) -> dict[str, Any]:
+        ensure_not_paused(self._repo)
         if not (
             self._settings.followups_enabled and self._settings.followup_gate_verified
         ):

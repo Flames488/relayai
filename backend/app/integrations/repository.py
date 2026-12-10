@@ -197,6 +197,10 @@ class RelayRepository(Protocol):
 
     def list_settings(self) -> list[dict[str, Any]]: ...
     def upsert_setting(self, *, key: str, value: dict[str, Any], updated_by: str) -> dict[str, Any]: ...
+    def is_system_paused(self) -> bool: ...
+    def set_system_paused(
+        self, *, paused: bool, reason: str, actor_id: str
+    ) -> dict[str, Any]: ...
 
     def enqueue_task(
         self,
@@ -1756,6 +1760,37 @@ class SqliteDevRepository:
             d["value"] = json.loads(d["value"])
             return d
 
+    def is_system_paused(self) -> bool:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT value FROM app_settings WHERE key = 'system_control'"
+            ).fetchone()
+            if not row:
+                return False
+            try:
+                value = json.loads(row["value"] or "{}")
+            except (TypeError, ValueError):
+                return False
+            return bool(value.get("paused"))
+
+    def set_system_paused(
+        self, *, paused: bool, reason: str, actor_id: str
+    ) -> dict[str, Any]:
+        result = self.upsert_setting(
+            key="system_control",
+            value={"paused": paused, "reason": reason},
+            updated_by=actor_id,
+        )
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="system.paused" if paused else "system.resumed",
+            entity_type="system",
+            entity_id="relay",
+            metadata={"reason": reason},
+        )
+        return result
+
     def enqueue_task(
         self,
         *,
@@ -3007,6 +3042,35 @@ class SupabaseRestRepository:
             metadata={"key": key},
         )
         return row
+
+    def is_system_paused(self) -> bool:
+        rows = self._request(
+            "GET",
+            "app_settings",
+            params={"key": "eq.system_control", "select": "value", "limit": "1"},
+        ).json()
+        if not rows:
+            return False
+        value = rows[0].get("value") if isinstance(rows[0], dict) else None
+        return bool(value.get("paused")) if isinstance(value, dict) else False
+
+    def set_system_paused(
+        self, *, paused: bool, reason: str, actor_id: str
+    ) -> dict[str, Any]:
+        result = self.upsert_setting(
+            key="system_control",
+            value={"paused": paused, "reason": reason},
+            updated_by=actor_id,
+        )
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="system.paused" if paused else "system.resumed",
+            entity_type="system",
+            entity_id="relay",
+            metadata={"reason": reason},
+        )
+        return result
 
     def enqueue_task(
         self,

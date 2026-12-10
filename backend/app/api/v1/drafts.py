@@ -12,6 +12,7 @@ from app.schemas.outreach import DraftGenerationRequest
 from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
 from app.services.outreach import OutreachGenerationError, OutreachService
+from app.services.system_control import SystemPausedError
 
 router = APIRouter(prefix="/drafts", tags=["drafts"])
 
@@ -50,6 +51,8 @@ def generate_draft(
     service = OutreachService(repo, ai_client)
     try:
         created = service.generate(lead_id=payload.lead_id, actor_id=owner.email)
+    except SystemPausedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except OutreachGenerationError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except AIUnavailableError as exc:

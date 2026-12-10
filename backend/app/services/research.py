@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from app.integrations.repository import RelayRepository
 from app.integrations.xai_client import AIResponseError, XAIClient
 from app.schemas.research import EvidenceClaim, ResearchOutput
+from app.services.system_control import ensure_not_paused
 
 _SYSTEM_PROMPT = """You are Relay's evidence-only business research assistant.
 Rules:
@@ -29,6 +30,7 @@ class ResearchService:
         self._ai = ai_client
 
     def run(self, *, lead_id: str, actor_id: str) -> dict[str, Any]:
+        ensure_not_paused(self._repo)
         lead = self._repo.get_lead(lead_id)
         evidence = lead.get("evidence") or []
         allowed_urls = self._allowed_evidence_urls(lead, evidence)

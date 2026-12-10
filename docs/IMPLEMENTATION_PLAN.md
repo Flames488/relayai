@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-10
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification:** 59 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
+**Verification:** 62 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
 
 This document tracks what is actually implemented. It does not claim an integration works until it has been exercised. No commit or push was performed.
 
@@ -79,6 +79,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - `test_security_hardening.py` — security headers, request limiter, 429 behavior and health exemption.
 - `test_e2e_workflow.py` — lead → research → draft → approval → send-once → signed inbound opt-out → suppression/metrics.
 - `test_followups.py` — default-off gate, sent-email prerequisite, reply/suppression blocks, step limit and cancellation.
+- `test_system_pause.py` — persisted pause state, send blocking, Telegram `/pause`/`/resume`, Settings API.
 
 **No real Supabase, xAI, Resend, Telegram, or live Overpass call has been verified yet.**
 
@@ -120,6 +121,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - Phase 9 code hardening and the mocked end-to-end workflow are implemented; see `docs/SECURITY_AUDIT.md` for the pilot gate.
 - Phase 10 source-quality reporting is implemented: `GET /api/v1/system/source-performance` and an Overview table show real leads, qualified, sent, replies and suppression by source.
 - Remaining: provision Supabase and verify RLS, configure live providers, enable TOTP, run a real approved send/reply/bounce, run dependency audits and a backup/restore drill, then launch a strictly capped pilot.
+- Emergency pause is implemented in Settings and Telegram; it blocks discovery, research, drafting, sending and follow-up scheduling while keeping reads/login available.
 - Phase 10 follow-up scheduling endpoints and UI exist but are **default-off** behind `FOLLOWUPS_ENABLED` and `FOLLOWUP_GATE_VERIFIED`; there is no sending worker. Follow-up automation remains blocked until the live reply/opt-out/bounce gate passes; no per-source improvement decisions should be made without pilot data.
 
 ---

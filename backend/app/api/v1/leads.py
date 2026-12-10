@@ -21,6 +21,7 @@ from app.schemas.research import ResearchRunListResponse, ResearchRunOut
 from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
 from app.services.research import ResearchService
+from app.services.system_control import SystemPausedError
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -91,6 +92,8 @@ def run_lead_research(
     service = ResearchService(repo, ai_client)
     try:
         result = service.run(lead_id=lead_id, actor_id=owner.email)
+    except SystemPausedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except AIUnavailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

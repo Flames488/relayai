@@ -9,6 +9,7 @@ from app.integrations.resend_client import (
     EmailUnavailableError,
     ResendClient,
 )
+from app.services.system_control import ensure_not_paused
 
 
 class SendBlockedError(Exception):
@@ -26,6 +27,7 @@ class EmailDeliveryService:
         self._sender = sender
 
     def send(self, *, approval_id: str, actor_id: str) -> dict[str, Any]:
+        ensure_not_paused(self._repo)
         approval = self._repo.get_approval(approval_id)
         if approval["status"] != "approved":
             raise SendBlockedError(

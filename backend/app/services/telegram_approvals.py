@@ -12,6 +12,8 @@ _HELP_TEXT = (
     "/leads - recent leads\n"
     "/status - backend and integration status\n"
     "/stats - lead and approval counts\n"
+    "/pause - pause discovery/research/drafting/sending\n"
+    "/resume - resume permitted processing\n"
     "/help - this command list"
 )
 
@@ -151,6 +153,16 @@ class TelegramApprovalService:
             reply = self._format_status()
         elif command == "/stats":
             reply = self._format_stats()
+        elif command == "/pause":
+            self._repo.set_system_paused(
+                paused=True, reason="telegram", actor_id=user_id
+            )
+            reply = "Relay paused. Discovery, research, drafting and sending are blocked."
+        elif command == "/resume":
+            self._repo.set_system_paused(
+                paused=False, reason="telegram", actor_id=user_id
+            )
+            reply = "Relay resumed for permitted processing."
         else:
             reply = "Unknown command. Use /help."
         if chat_id is not None:

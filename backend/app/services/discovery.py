@@ -16,6 +16,7 @@ from app.integrations.repository import (
     DuplicateLeadError,
     RelayRepository,
 )
+from app.services.system_control import ensure_not_paused
 
 
 class DiscoveryService:
@@ -33,6 +34,7 @@ class DiscoveryService:
         limit: int,
         actor_id: str,
     ) -> dict[str, Any]:
+        ensure_not_paused(self._repo)
         if city not in CITY_BOUNDS:
             raise OverpassError(f"Unsupported discovery city: {city}.")
         if category not in CATEGORIES:

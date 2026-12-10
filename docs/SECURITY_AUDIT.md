@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10
 **Scope:** FastAPI backend, React dashboard, local configuration, approval/send/reply workflow.
-**Evidence:** 59 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
+**Evidence:** 62 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
 
 This audit records what is implemented and what still blocks a live pilot. It does not contain secrets.
 
@@ -27,6 +27,7 @@ This audit records what is implemented and what still blocks a live pilot. It do
 | Telegram webhook | Secret header, numeric allowlist, replay/expiry protection, audit actor `telegram` |
 | Suppression | Opt-out, decline and bounce add to `suppression_list`; sends re-check suppression |
 | Follow-up safety | Any inbound reply cancels pending follow-up schedules (code path tested) |
+| Emergency pause | Dashboard and Telegram `/pause`/`/resume` block discovery, research, drafting, sending and follow-up scheduling; reads/login remain available |
 | Prompt injection | External evidence is delimited and labelled untrusted; model output is schema-validated; invented source URLs are stripped |
 | Secrets in frontend | No backend secret is exposed in `VITE_*`, source or built bundle |
 | Git hygiene | `.env` files are ignored; no secret file is tracked |

@@ -16,6 +16,8 @@ export function SettingsPage() {
   const [categories, setCategories] = useState<string[]>([]);
   const [maxDiscovery, setMaxDiscovery] = useState(10);
   const [maxOutbound, setMaxOutbound] = useState(5);
+  const [paused, setPaused] = useState(false);
+  const [pauseReason, setPauseReason] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -28,12 +30,15 @@ export function SettingsPage() {
       ]);
       const target = settings.find((item) => item.key === "target_scope")?.value ?? {};
       const caps = settings.find((item) => item.key === "daily_caps")?.value ?? {};
+      const control = settings.find((item) => item.key === "system_control")?.value ?? {};
       setTargetLocation(String(target.target_location || "Lagos"));
       setCategories(
         Array.isArray(target.categories) ? target.categories.map((value) => String(value)) : []
       );
       setMaxDiscovery(Number(caps.max_discovery_per_day ?? 10));
       setMaxOutbound(Number(caps.max_outbound_emails_per_day ?? 5));
+      setPaused(Boolean(control.paused));
+      setPauseReason(String(control.reason ?? ""));
       setOptions(discoveryOptions);
       setReadiness(systemReadiness);
     } catch (err) {
@@ -68,6 +73,10 @@ export function SettingsPage() {
         updateSetting("daily_caps", {
           max_discovery_per_day: maxDiscovery,
           max_outbound_emails_per_day: maxOutbound,
+        }),
+        updateSetting("system_control", {
+          paused,
+          reason: pauseReason,
         }),
       ]);
       setNotice("Workspace settings saved. New searches and sends use these limits.");
@@ -170,6 +179,27 @@ export function SettingsPage() {
               />
             </label>
           </div>
+
+          <h2>Emergency pause</h2>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={paused}
+              onChange={(event) => setPaused(event.target.checked)}
+            />
+            <span>Pause discovery, research, drafting, sending and follow-up scheduling</span>
+          </label>
+          <label className="field">
+            <span>Reason (recorded in the audit log)</span>
+            <input
+              value={pauseReason}
+              onChange={(event) => setPauseReason(event.target.value)}
+              placeholder="e.g. reviewing pilot quality"
+            />
+          </label>
+          <p className="muted small">
+            Login, reading leads and reviewing conversations remain available while paused.
+          </p>
 
           <h2>Approval rules</h2>
           <label className="checkbox-row">

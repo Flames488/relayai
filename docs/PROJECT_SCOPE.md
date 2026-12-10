@@ -2,7 +2,7 @@
 
 **Status:** Phase 0 documentation finalized **2026-12-10**. Release lock remains **PARTIAL** until Emmanuel resolves the open decisions at the end of this document.
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **59 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
+**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **62 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
 
 ---
 
@@ -60,7 +60,7 @@ This section distinguishes what actually exists from what is planned. It is a sn
 | Local database contents | Development SQLite exists but currently contains **0 leads, 0 drafts, 0 approvals, 0 audit events** |
 | Supabase project | **Not configured** in the local environment; migration and RLS are **not verified against a real project** |
 | xAI / Resend | Provider adapters, research/draft persistence, outbound records, idempotent send, and a signed inbound reply webhook implemented. **Credentials and a verified domain/webhook are absent**, so live calls are not tested. |
-| Telegram | Webhook secret verification, numeric allowlist, inline approve/reject, replay protection, `/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`, and approval-request notifications implemented. Needs bot token/webhook configuration; edit is redirected to the dashboard. |
+| Telegram | Webhook secret verification, numeric allowlist, inline approve/reject, replay protection, `/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`, `/pause`, `/resume`, and approval-request notifications implemented. Needs bot token/webhook configuration; edit is redirected to the dashboard. |
 | React dashboard | Landing, login, overview with real metrics, leads, lead detail, approvals, conversations, activity and settings screens exist and call the API |
 | Approvals / settings screens | Implemented in React with real API actions |
 | Conversations screen | Implemented with real conversation and inbound-message records |
@@ -260,7 +260,7 @@ The private owner dashboard (React on Vercel) is backed **exclusively** by the F
 - **Lead detail** (`/app/leads/:leadId`): real stage, website status, contact email, notes, research, drafts, approvals, inbound replies and audit activity.
 - **Approvals** (`/app/approvals`): pending/approved queues, exact-version decision, delivery and send-once status.
 - **Conversations** (`/app/conversations`): real conversation list, status, last intent, inbound thread, and owner-triggered AI summary/suggested reply.
-- **Settings** (`/app/settings`): real target scope, categories, source, daily caps and integration readiness.
+- **Settings** (`/app/settings`): real target scope, categories, source, daily caps, emergency pause and integration readiness.
 - **Agents** (`/app/agents`): real durable task counts and recent tasks; reports “worker disabled” rather than pretending to run.
 - **Activity** (`/app/activity`): real persisted audit log.
 

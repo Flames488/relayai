@@ -24,6 +24,7 @@ from app.schemas.domain import (
 from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
 from app.services.email_delivery import EmailDeliveryService, SendBlockedError
+from app.services.system_control import SystemPausedError
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 logger = logging.getLogger(__name__)
@@ -82,6 +83,8 @@ def send_approved_message(
     service = EmailDeliveryService(repo, sender)
     try:
         result = service.send(approval_id=approval_id, actor_id=owner.email)
+    except SystemPausedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except SendBlockedError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except EmailUnavailableError as exc:

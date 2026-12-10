@@ -11,6 +11,7 @@ from app.schemas.domain import FollowupScheduleOut, FollowupStatusResponse
 from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
 from app.services.followups import FollowupError, FollowupService
+from app.services.system_control import SystemPausedError
 
 router = APIRouter(prefix="/leads", tags=["followups"])
 
@@ -41,6 +42,8 @@ def schedule_followup(
     service = FollowupService(repo, settings)
     try:
         created = service.schedule(lead_id=lead_id, actor_id=owner.email)
+    except SystemPausedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except FollowupError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return FollowupScheduleOut(**created)

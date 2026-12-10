@@ -24,6 +24,7 @@ from app.schemas.discovery import (
 from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
 from app.services.discovery import DiscoveryService
+from app.services.system_control import SystemPausedError
 
 router = APIRouter(prefix="/discovery", tags=["discovery"])
 
@@ -64,6 +65,8 @@ def search_public_listings(
             limit=payload.limit,
             actor_id=owner.email,
         )
+    except SystemPausedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except OverpassError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

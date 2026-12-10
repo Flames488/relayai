@@ -27,6 +27,10 @@ _ALLOWED_SETTING_KEYS: dict[str, dict[str, object]] = {
         "max_discovery_per_day": 10,
         "max_outbound_emails_per_day": 5,
     },
+    "system_control": {
+        "paused": False,
+        "reason": "",
+    },
 }
 
 
@@ -60,5 +64,12 @@ def update_setting(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unsupported setting key '{key}'.",
         )
-    saved = repo.upsert_setting(key=key, value=payload.value, updated_by=owner.email)
+    if key == "system_control":
+        saved = repo.set_system_paused(
+            paused=bool(payload.value.get("paused")),
+            reason=str(payload.value.get("reason", "")),
+            actor_id=owner.email,
+        )
+    else:
+        saved = repo.upsert_setting(key=key, value=payload.value, updated_by=owner.email)
     return SettingOut(**saved)
