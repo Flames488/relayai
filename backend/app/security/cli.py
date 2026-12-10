@@ -5,6 +5,7 @@ import argparse
 import getpass
 import secrets
 
+from app.core.config import Settings
 from app.security.passwords import hash_password
 from app.security.totp import (
     build_totp_uri,
@@ -25,6 +26,10 @@ def main() -> None:
         help="Generate 8 one-time recovery codes and their SHA-256 hashes",
     )
     sub.add_parser("generate-secrets", help="Generate random SESSION_SECRET and CSRF_SECRET values")
+    sub.add_parser(
+        "check-config",
+        help="List missing pilot configuration names (never secret values)",
+    )
 
     args = parser.parse_args()
 
@@ -49,6 +54,15 @@ def main() -> None:
     elif args.command == "generate-secrets":
         print(f"SESSION_SECRET={secrets.token_urlsafe(48)}")
         print(f"CSRF_SECRET={secrets.token_urlsafe(48)}")
+    elif args.command == "check-config":
+        missing = Settings().missing_config
+        if not missing:
+            print("All pilot configuration is present.")
+            return
+        print("Missing pilot configuration:")
+        for item in missing:
+            print(f"  - {item}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -141,6 +141,40 @@ class Settings(BaseSettings):
             ),
         }
 
+    @property
+    def missing_config(self) -> list[str]:
+        """Names of missing pilot settings only; never includes secret values."""
+        missing: list[str] = []
+        if not self.owner_email.strip():
+            missing.append("OWNER_EMAIL")
+        if not self.owner_password_hash.strip():
+            missing.append("OWNER_PASSWORD_HASH")
+        if len(self.session_secret.strip()) < 32:
+            missing.append("SESSION_SECRET (32+ chars)")
+        if len(self.csrf_secret.strip()) < 32:
+            missing.append("CSRF_SECRET (32+ chars)")
+        if self.environment == "production" and not self.cookie_secure:
+            missing.append("COOKIE_SECURE=true")
+        if not self.integration_readiness["supabase_configured"]:
+            missing.append("SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY")
+        if not self.integration_readiness["xai_configured"]:
+            missing.append("XAI_API_KEY")
+        if not self.integration_readiness["resend_configured"]:
+            missing.append("RESEND_API_KEY + RESEND_FROM_EMAIL")
+        if not self.resend_webhook_secret.strip():
+            missing.append("RESEND_WEBHOOK_SECRET")
+        if not self.integration_readiness["telegram_configured"]:
+            missing.append("TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET + TELEGRAM_ALLOWED_USER_IDS")
+        if not self.frontend_base_url.strip():
+            missing.append("FRONTEND_BASE_URL")
+        if not self.totp_enabled:
+            missing.append("TOTP_ENABLED=true")
+        elif not self.owner_totp_secret.strip():
+            missing.append("OWNER_TOTP_SECRET")
+        if not self.owner_recovery_code_hashes.strip():
+            missing.append("OWNER_RECOVERY_CODE_HASHES")
+        return missing
+
 
 @lru_cache
 def get_settings() -> Settings:

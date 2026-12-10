@@ -27,6 +27,7 @@ class ReadinessResponse(BaseModel):
     owner_email: str
     timestamp: str
     integrations: dict[str, bool]
+    missing_config: list[str]
     render_notes: str
 
 
@@ -65,5 +66,6 @@ def system_readiness(
         owner_email=owner.email,
         timestamp=datetime.now(UTC).isoformat(),
         integrations=settings.integration_readiness,
+        missing_config=settings.missing_config,
         render_notes="Free web services sleep after 15m idle; durable state belongs in Supabase.",
     )

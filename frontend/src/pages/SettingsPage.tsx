@@ -199,6 +199,22 @@ export function SettingsPage() {
           <p className="muted small">
             Values are boolean server-side configuration flags. Secrets are never returned.
           </p>
+          {readiness.missing_config.length > 0 ? (
+            <div className="alert-error" role="alert">
+              <div>
+                <strong>Missing pilot configuration</strong>
+                <ul>
+                  {readiness.missing_config.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <div className="notice-success" role="status">
+              All required pilot configuration is present.
+            </div>
+          )}
           <ul className="status-list">
             <li>
               <span>Supabase</span>

@@ -171,6 +171,13 @@ npm run dev    # http://localhost:5174
 
 ## 6. Pilot Gate
 
+Check the current configuration (prints only missing variable names, never values):
+
+```powershell
+cd C:\Users\USER\OneDrive\Desktop\relay\backend
+.\.venv\Scripts\python.exe -m app.security.cli check-config
+```
+
 Before a live pilot, complete every item in `docs/SECURITY_AUDIT.md`:
 
 - Provision Supabase, apply the migration, and verify default-deny RLS.

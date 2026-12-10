@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10
 **Scope:** FastAPI backend, React dashboard, local configuration, approval/send/reply workflow.
-**Evidence:** 53 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
+**Evidence:** 55 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
 
 This audit records what is implemented and what still blocks a live pilot. It does not contain secrets.
 

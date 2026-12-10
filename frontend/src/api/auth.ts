@@ -33,6 +33,7 @@ export interface SystemReadiness {
     resend_configured: boolean;
     telegram_configured: boolean;
   };
+  missing_config: string[];
   render_notes: string;
 }
 
