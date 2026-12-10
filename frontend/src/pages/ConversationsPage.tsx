@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
 import {
+  analyzeConversation,
+  ConversationAnalysis,
   ConversationSummary,
   InboundMessage,
   listConversationMessages,
@@ -15,6 +17,9 @@ export function ConversationsPage() {
   const [loading, setLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<ConversationAnalysis | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const loadConversations = useCallback(async () => {
     setLoading(true);
@@ -40,6 +45,8 @@ export function ConversationsPage() {
       return;
     }
     let active = true;
+    setAnalysis(null);
+    setAnalysisError(null);
     setMessagesLoading(true);
     listConversationMessages(selectedLeadId)
       .then((data) => {
@@ -57,6 +64,23 @@ export function ConversationsPage() {
       active = false;
     };
   }, [selectedLeadId]);
+
+  async function handleAnalyze() {
+    if (!selectedLeadId) return;
+    setAnalyzing(true);
+    setAnalysisError(null);
+    try {
+      setAnalysis(await analyzeConversation(selectedLeadId));
+    } catch (err) {
+      setAnalysisError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not analyse the conversation. Check XAI_API_KEY configuration."
+      );
+    } finally {
+      setAnalyzing(false);
+    }
+  }
 
   const selected = conversations.find((item) => item.lead_id === selectedLeadId) ?? null;
 
@@ -135,6 +159,35 @@ export function ConversationsPage() {
                   Open lead
                 </Link>
               </div>
+
+              <div className="hero-actions">
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  disabled={analyzing}
+                  onClick={() => void handleAnalyze()}
+                >
+                  {analyzing ? "Analysing..." : "Summarise & suggest reply"}
+                </button>
+              </div>
+              {analysisError && (
+                <div className="alert-error" role="alert">
+                  {analysisError}
+                </div>
+              )}
+              {analysis && (
+                <div className="stack">
+                  <div>
+                    <p className="eyebrow">THREAD SUMMARY</p>
+                    <p>{analysis.summary}</p>
+                  </div>
+                  <div>
+                    <p className="eyebrow">SUGGESTED REPLY · REVIEW BEFORE USE</p>
+                    <div className="draft-snapshot">{analysis.suggested_reply}</div>
+                  </div>
+                </div>
+              )}
+
               {messagesLoading ? (
                 <p className="muted">Loading replies...</p>
               ) : messages.length === 0 ? (

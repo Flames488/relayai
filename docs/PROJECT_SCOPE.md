@@ -2,7 +2,7 @@
 
 **Status:** Phase 0 documentation finalized **2026-12-10**. Release lock remains **PARTIAL** until Emmanuel resolves the open decisions at the end of this document.
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **45 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
+**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **48 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
 
 ---
 
@@ -64,7 +64,7 @@ This section distinguishes what actually exists from what is planned. It is a sn
 | React dashboard | Landing, login, overview with real metrics, leads, lead detail, approvals, conversations, activity and settings screens exist and call the API |
 | Approvals / settings screens | Implemented in React with real API actions |
 | Conversations screen | Implemented with real conversation and inbound-message records |
-| Agents screen | **Not implemented**; no fake navigation entry was added |
+| Agents screen | Implemented with real task counts and an honest “worker disabled” state |
 | PWA in React | `public/manifest.webmanifest`, icons and a shell-only service worker implemented; private API/auth responses are excluded from cache |
 | Brand palette | Forest-green, cream and muted-gold tokens applied to the React UI |
 | Local runtime | Backend and frontend were started and verified on **127.0.0.1:8000** and **localhost:5174** |
@@ -259,14 +259,15 @@ The private owner dashboard (React on Vercel) is backed **exclusively** by the F
 - **Leads** (`/app/leads`): real create, search, stage filter, manual entry and Overpass discovery.
 - **Lead detail** (`/app/leads/:leadId`): real stage, website status, contact email, notes, research, drafts, approvals, inbound replies and audit activity.
 - **Approvals** (`/app/approvals`): pending/approved queues, exact-version decision, delivery and send-once status.
-- **Conversations** (`/app/conversations`): real conversation list, status, last intent and inbound reply thread.
+- **Conversations** (`/app/conversations`): real conversation list, status, last intent, inbound thread, and owner-triggered AI summary/suggested reply.
 - **Settings** (`/app/settings`): real target scope, categories, source, daily caps and integration readiness.
+- **Agents** (`/app/agents`): real durable task counts and recent tasks; reports “worker disabled” rather than pretending to run.
 - **Activity** (`/app/activity`): real persisted audit log.
 
 ### Required but not yet implemented
 
-- **Agents and tasks** with actual enabled/paused state, last run, errors and execution history — never fake “running” indicators.
-- **Conversation intelligence**: AI summary, suggested reply and human-takeover controls (intent classification is implemented; no AI summary yet).
+- **Actionable agent controls**: the Agents screen shows real queue counts and recent tasks, but no worker is enabled, so there is no pause/resume or live execution to control yet.
+- **Human-takeover controls** in Conversations (AI summary and suggested reply are implemented; takeover/send controls are not).
 - **System health depth**: queue depth, delayed/failed jobs, webhook retry history and provider error timeline.
 - Automated follow-up scheduling (blocked until the live inbound gate passes).
 - Every visible control must work against real backend state, with explicit loading, empty, error and retry states.

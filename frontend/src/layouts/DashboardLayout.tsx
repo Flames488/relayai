@@ -36,6 +36,12 @@ export function DashboardLayout() {
           >
             Conversations
           </NavLink>
+          <NavLink
+            to="/app/agents"
+            className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}
+          >
+            Agents
+          </NavLink>
           <NavLink to="/app/activity" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
             Activity
           </NavLink>

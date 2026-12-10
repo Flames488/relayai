@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-10
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification:** 45 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
+**Verification:** 48 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
 
 This document tracks what is actually implemented. It does not claim an integration works until it has been exercised. No commit or push was performed.
 
@@ -20,7 +20,7 @@ This document tracks what is actually implemented. It does not claim an integrat
 | 5 | Outreach drafts | **PARTIAL** | AI draft generator with word/placeholder guards, versioned drafts, editing UI. Requires research + verified contact email. Manual drafts also supported. |
 | 6 | Human approval & Telegram | **PARTIAL** | Durable approvals, exact snapshots, expiry, version invalidation, dashboard approve/reject, single-use consumption. Telegram webhook, allowlist, inline approve/reject, replay protection and commands implemented; live bot configuration not yet tested. |
 | 7 | Email sending & replies | **PARTIAL** | Resend send, idempotency, daily cap, outbound records and delivery UI. Inbound webhook (Svix), idempotent ingestion, lead matching, intent classification, suppression and follow-up cancellation implemented with tests. Live Resend domain/webhook configuration still required. |
-| 8 | Dashboard & PWA | **PARTIAL** | Overview with real metrics, leads, detail, approvals, conversations, activity, settings; forest-green/cream/gold; manifest/icons/shell-only SW. Agents/tasks screen not built. |
+| 8 | Dashboard & PWA | **PARTIAL** | Overview with real metrics, leads, detail, approvals, conversations with AI analysis, agents/tasks queue status, activity, settings; brand palette; manifest/icons/shell-only SW. Remaining: mobile/accessibility audit and live provider testing. |
 | 9 | Test, secure, launch pilot | **NOT STARTED** | No production pilot, RLS audit, or live provider E2E |
 | 10 | Improve from measured results | **NOT STARTED** | No pilot data; follow-up automation blocked |
 
@@ -75,6 +75,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - `test_email_delivery.py` — approved-only send, idempotency, daily cap, failure record, single consumption.
 - `test_telegram.py` — webhook secret, allowlist, inline approve/reject, replay protection, commands, notification dispatch.
 - `test_inbound_replies.py` — Svix signatures, intent classification, idempotency, suppression, follow-up cancellation, webhook flow.
+- `test_conversation_intelligence.py` — analysis persistence/schema rejection, 503 unconfigured, real agent-task queue status.
 
 **No real Supabase, xAI, Resend, Telegram, or live Overpass call has been verified yet.**
 
@@ -108,8 +109,8 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - Follow-ups remain blocked until the live gate is proven; the code path is ready and tested with signed fixtures.
 
 ### Phase 8 — Remaining dashboard
-- Agents/tasks screen backed by real orchestrator/worker state (not built; no fake page added).
-- Mobile/accessibility pass and service-worker cache inspection.
+- Agents/tasks screen is implemented with real queue counts; it honestly reports that no worker is enabled.
+- Remaining: mobile/accessibility pass, service-worker cache inspection in DevTools, and live provider tests.
 - Remove the remaining “phase” wording in `system.py` readiness if desired.
 
 ### Phase 9–10

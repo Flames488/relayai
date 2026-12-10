@@ -130,8 +130,18 @@ class RelayRepository(Protocol):
         last_message_at: str | None,
         actor_id: str,
     ) -> dict[str, Any]: ...
+    def update_conversation_analysis(
+        self,
+        *,
+        conversation_id: str,
+        ai_summary: str,
+        suggested_reply: str,
+        actor_id: str,
+    ) -> dict[str, Any]: ...
     def list_conversations(self, *, limit: int = 50) -> list[dict[str, Any]]: ...
     def get_metrics(self) -> dict[str, int]: ...
+    def list_agent_tasks(self, *, limit: int = 50) -> list[dict[str, Any]]: ...
+    def agent_task_summary(self) -> dict[str, int]: ...
 
     def get_approval(self, approval_id: str) -> dict[str, Any]: ...
     def consume_approval(self, approval_id: str, *, actor_id: str) -> dict[str, Any]: ...
@@ -1017,6 +1027,42 @@ class SqliteDevRepository:
             ).fetchone()
             return dict(updated)
 
+    def update_conversation_analysis(
+        self,
+        *,
+        conversation_id: str,
+        ai_summary: str,
+        suggested_reply: str,
+        actor_id: str,
+    ) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
+            ).fetchone()
+            if not row:
+                raise NotFoundError("Conversation not found.")
+            self._conn.execute(
+                """
+                UPDATE conversations
+                SET ai_summary = ?, suggested_reply = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (ai_summary, suggested_reply, _utc_iso(), conversation_id),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="conversation.analyzed",
+                entity_type="conversation",
+                entity_id=conversation_id,
+                metadata={},
+            )
+            self._conn.commit()
+            updated = self._conn.execute(
+                "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
+            ).fetchone()
+            return dict(updated)
+
     def list_conversations(self, *, limit: int = 50) -> list[dict[str, Any]]:
         with self._lock:
             rows = self._conn.execute(
@@ -1059,6 +1105,31 @@ class SqliteDevRepository:
                     "SELECT COUNT(*) FROM follow_up_schedules "
                     "WHERE status IN ('scheduled', 'approval_pending', 'approved')"
                 ),
+            }
+
+    def list_agent_tasks(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM agent_tasks ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [self._row_to_task(row) for row in rows]
+
+    def agent_task_summary(self) -> dict[str, int]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT status, COUNT(*) AS total FROM agent_tasks GROUP BY status"
+            ).fetchall()
+            counts = {str(row["status"]): int(row["total"]) for row in rows}
+            total = sum(counts.values())
+            return {
+                "total": total,
+                "queued": counts.get("queued", 0),
+                "processing": counts.get("processing", 0),
+                "completed": counts.get("completed", 0),
+                "retryable_failed": counts.get("retryable_failed", 0),
+                "permanently_failed": counts.get("permanently_failed", 0),
+                "cancelled": counts.get("cancelled", 0),
             }
 
     def get_approval(self, approval_id: str) -> dict[str, Any]:
@@ -2145,6 +2216,36 @@ class SupabaseRestRepository:
             raise NotFoundError("Conversation not found.")
         return updated[0]
 
+    def update_conversation_analysis(
+        self,
+        *,
+        conversation_id: str,
+        ai_summary: str,
+        suggested_reply: str,
+        actor_id: str,
+    ) -> dict[str, Any]:
+        updated = self._request(
+            "PATCH",
+            "conversations",
+            params={"id": f"eq.{conversation_id}"},
+            json_body={
+                "ai_summary": ai_summary,
+                "suggested_reply": suggested_reply,
+                "updated_at": _utc_iso(),
+            },
+        ).json()
+        if not updated:
+            raise NotFoundError("Conversation not found.")
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="conversation.analyzed",
+            entity_type="conversation",
+            entity_id=conversation_id,
+            metadata={},
+        )
+        return updated[0]
+
     def list_conversations(self, *, limit: int = 50) -> list[dict[str, Any]]:
         rows = self._request(
             "GET",
@@ -2189,6 +2290,26 @@ class SupabaseRestRepository:
                 "follow_up_schedules", {"status": "in.(scheduled,approval_pending,approved)"}
             ),
         }
+
+    def list_agent_tasks(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        return self._request(
+            "GET",
+            "agent_tasks",
+            params={"select": "*", "order": "created_at.desc", "limit": str(limit)},
+        ).json()
+
+    def agent_task_summary(self) -> dict[str, int]:
+        statuses = [
+            "queued",
+            "processing",
+            "completed",
+            "retryable_failed",
+            "permanently_failed",
+            "cancelled",
+        ]
+        summary = {status: self._count("agent_tasks", {"status": f"eq.{status}"}) for status in statuses}
+        summary["total"] = self._count("agent_tasks")
+        return summary
 
     def mark_draft_sent(self, draft_id: str, *, actor_id: str) -> dict[str, Any]:
         updated = self._request(

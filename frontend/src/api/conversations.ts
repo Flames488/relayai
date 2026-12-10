@@ -40,3 +40,18 @@ export function listConversationMessages(
     `/api/v1/conversations/${encodeURIComponent(leadId)}/messages`
   );
 }
+
+export interface ConversationAnalysis {
+  summary: string;
+  suggested_reply: string;
+}
+
+export function analyzeConversation(leadId: string): Promise<ConversationAnalysis> {
+  return apiRequest<ConversationAnalysis>(
+    `/api/v1/conversations/${encodeURIComponent(leadId)}/analyze`,
+    {
+      method: "POST",
+      requireCsrf: true,
+    }
+  );
+}

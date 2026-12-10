@@ -277,3 +277,20 @@ class AgentTaskOut(BaseModel):
     last_error: str | None
     created_at: str
     updated_at: str
+
+
+class AgentTaskSummaryOut(BaseModel):
+    total: int
+    queued: int
+    processing: int
+    completed: int
+    retryable_failed: int
+    permanently_failed: int
+    cancelled: int
+
+
+class AgentStatusResponse(BaseModel):
+    summary: AgentTaskSummaryOut
+    tasks: list[AgentTaskOut]
+    worker_enabled: bool
+    note: str

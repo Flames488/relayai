@@ -90,7 +90,7 @@ The legacy purple `r.` mark and navy demo theme are **not** used in React. PWA i
 | `/app/activity` | Persisted audit log | Implemented with real API |
 | `/app/settings` | Target scope, categories, caps, readiness | Implemented with real API |
 | `/app/conversations` | Real inbound threads, status and intent | Implemented with real API |
-| `/app/agents` | Agent/task status | **Not implemented** (no orchestrator state yet) |
+| `/app/agents` | Real durable task summary and recent tasks | Implemented; honestly reports no worker enabled |
 
 No navigation item points to an unimplemented screen.
 
@@ -162,7 +162,7 @@ No demo labels, sample leads, fake analytics or non-functional controls were car
 
 ## 9. Screen-by-Screen Remaining Plan
 
-1. **Agents/Tasks** — build when the orchestrator/worker state is real. Show enabled/paused state, last run, errors and execution history.
+1. **Agents/Tasks** — real queue summary and recent tasks are implemented; add pause/resume and execution history when a worker actually exists.
 3. **Approval editing from queue** — currently edit happens on lead detail; add inline editing with an explicit “new version invalidates approval” warning.
 4. **Settings** — add automation toggles only when the corresponding backend behaviour exists.
 5. **Accessibility/mobile** — keyboard focus states, touch targets, table overflow, and screen-reader labels.
