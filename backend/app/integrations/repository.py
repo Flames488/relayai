@@ -161,6 +161,9 @@ class RelayRepository(Protocol):
     ) -> dict[str, Any]: ...
     def count_outbound_sent_since(self, since_iso: str) -> int: ...
 
+    def is_recovery_code_used(self, code_hash: str) -> bool: ...
+    def consume_recovery_code(self, code_hash: str, *, actor_id: str) -> bool: ...
+
     def is_suppressed(self, *, channel: str, identifier: str) -> bool: ...
     def list_audit_logs(
         self,
@@ -425,6 +428,11 @@ class SqliteDevRepository:
                   last_error TEXT,
                   created_at TEXT NOT NULL,
                   updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS used_recovery_codes (
+                  code_hash TEXT PRIMARY KEY,
+                  consumed_at TEXT NOT NULL
                 );
 
                 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -1389,6 +1397,34 @@ class SqliteDevRepository:
                 [*params, limit],
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def is_recovery_code_used(self, code_hash: str) -> bool:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT 1 FROM used_recovery_codes WHERE code_hash = ?",
+                (code_hash.lower(),),
+            ).fetchone()
+            return row is not None
+
+    def consume_recovery_code(self, code_hash: str, *, actor_id: str) -> bool:
+        normalized = code_hash.lower()
+        with self._lock:
+            cursor = self._conn.execute(
+                "INSERT OR IGNORE INTO used_recovery_codes (code_hash, consumed_at) VALUES (?, ?)",
+                (normalized, _utc_iso()),
+            )
+            inserted = cursor.rowcount > 0
+            if inserted:
+                self._insert_audit_unlocked(
+                    actor_type="owner",
+                    actor_id=actor_id,
+                    action="auth.recovery_code_consumed",
+                    entity_type="owner",
+                    entity_id=actor_id,
+                    metadata={},
+                )
+            self._conn.commit()
+            return inserted
 
     def is_suppressed(self, *, channel: str, identifier: str) -> bool:
         norm = identifier.strip().lower()
@@ -2567,6 +2603,36 @@ class SupabaseRestRepository:
                 "limit": str(limit),
             },
         ).json()
+
+    def is_recovery_code_used(self, code_hash: str) -> bool:
+        rows = self._request(
+            "GET",
+            "used_recovery_codes",
+            params={"code_hash": f"eq.{code_hash.lower()}", "limit": "1"},
+        ).json()
+        return bool(rows)
+
+    def consume_recovery_code(self, code_hash: str, *, actor_id: str) -> bool:
+        normalized = code_hash.lower()
+        if self.is_recovery_code_used(normalized):
+            return False
+        try:
+            self._request(
+                "POST",
+                "used_recovery_codes",
+                json_body={"code_hash": normalized},
+            )
+        except ConflictError:
+            return False
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="auth.recovery_code_consumed",
+            entity_type="owner",
+            entity_id=actor_id,
+            metadata={},
+        )
+        return True
 
     def is_suppressed(self, *, channel: str, identifier: str) -> bool:
         rows = self._request(

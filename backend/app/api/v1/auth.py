@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import logging
 from typing import Annotated
 
@@ -7,6 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, model_validator
 
 from app.core.config import Settings, get_settings
+from app.integrations.deps import get_repository
+from app.integrations.repository import RelayRepository
 from app.security.csrf import generate_csrf_token, require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
 from app.security.passwords import constant_time_identifier_match, verify_password
@@ -16,7 +19,7 @@ from app.security.sessions import (
     create_session_token,
     verify_2fa_challenge_token,
 )
-from app.security.totp import recovery_code_tracker, verify_totp_code
+from app.security.totp import hash_recovery_code, verify_totp_code
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -181,6 +184,7 @@ def verify_2fa(
     request: Request,
     response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
     _: Annotated[None, Depends(require_csrf)],
 ) -> LoginResponse:
     if not settings.totp_enabled:
@@ -209,7 +213,14 @@ def verify_2fa(
         )
 
     if payload.is_recovery_code:
-        verified = recovery_code_tracker.consume(payload.code, settings.recovery_code_hash_list)
+        candidate = hash_recovery_code(payload.code)
+        verified = False
+        for expected in settings.recovery_code_hash_list:
+            if hmac.compare_digest(candidate, expected.lower()):
+                verified = repo.consume_recovery_code(
+                    candidate, actor_id=owner_email
+                )
+                break
     else:
         verified = verify_totp_code(settings.owner_totp_secret, payload.code)
 

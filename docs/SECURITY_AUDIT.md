@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10
 **Scope:** FastAPI backend, React dashboard, local configuration, approval/send/reply workflow.
-**Evidence:** 52 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
+**Evidence:** 53 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
 
 This audit records what is implemented and what still blocks a live pilot. It does not contain secrets.
 
@@ -56,9 +56,9 @@ This audit records what is implemented and what still blocks a live pilot. It do
    - The code supports TOTP and recovery codes.
    - Required before pilot: generate `OWNER_TOTP_SECRET` and recovery-code hashes, set `TOTP_ENABLED=true`, verify login and code reuse rejection.
 
-5. **Recovery-code consumption is in-memory.**
-   - A consumed code becomes reusable after a backend restart.
-   - Recommendation: persist consumed-code hashes in Supabase before relying on recovery codes in production.
+5. **Resolved — recovery-code consumption is durable.**
+   - Consumed hashes are stored in `used_recovery_codes` (SQLite locally, Supabase via `002_used_recovery_codes.sql`), so reuse fails after restart.
+   - Production still requires running migration 002 and enabling TOTP.
 
 6. **Rate limiting is in-memory.**
    - Login and API throttles reset on restart and are not shared across instances.
@@ -68,9 +68,9 @@ This audit records what is implemented and what still blocks a live pilot. It do
    - The state machine is single-use and version-bound, but the token itself is not used by the dashboard path.
    - Telegram uses the allowlisted user plus approval ID. Recommendation: use the token for Telegram callbacks or explicitly document the session-authorised dashboard design.
 
-8. **No frontend production CSP yet.**
-   - API responses carry CSP; `vercel.json` currently sets only basic headers.
-   - Recommendation: add a Vercel CSP after the final API origin is known, allowing only self plus the Render API.
+8. **Resolved — frontend CSP and hardening headers added.**
+   - `vercel.json` now sets CSP, HSTS, Permissions-Policy, COOP and CORP.
+   - Re-check `connect-src` once the final Render API origin is fixed; the current policy allows self and HTTPS.
 
 ### Low
 

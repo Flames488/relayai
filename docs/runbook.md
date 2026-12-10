@@ -103,7 +103,9 @@ Verify current official pricing, quotas, usage restrictions, and payment-method 
 ### Supabase (durable source of truth)
 
 1. Create a Supabase project.
-2. Open the SQL editor and run `database/migrations/001_initial_schema.sql`.
+2. Open the SQL editor and run, in order:
+   - `database/migrations/001_initial_schema.sql`
+   - `database/migrations/002_used_recovery_codes.sql`
 3. Set backend variables:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY` (backend only, never `VITE_*`)
@@ -173,7 +175,7 @@ Before a live pilot, complete every item in `docs/SECURITY_AUDIT.md`:
 
 - Provision Supabase, apply the migration, and verify default-deny RLS.
 - Configure xAI, a verified Resend domain, the Resend inbound webhook, and the Telegram bot/webhook.
-- Enable TOTP and verify recovery-code behavior.
+- Enable TOTP and verify recovery-code behavior. Consumed recovery-code hashes are persisted in `used_recovery_codes`, so single use survives restarts after migration 002 is applied.
 - Send one real approved email; verify one reply, decline, opt-out and bounce each stop follow-ups and suppress correctly.
 - Run `pip-audit` and `npm audit`, and complete a Supabase backup/restore drill.
 - Keep the pilot tightly capped and review every lead and message manually.

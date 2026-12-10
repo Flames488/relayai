@@ -116,6 +116,50 @@ def test_login_accepts_configured_username_and_returns_display_name(tmp_path) ->
     assert me.json()["username"] == "Emmanuel Nwobodo"
 
 
+def test_recovery_code_consumption_survives_restart(
+    tmp_path, totp_bundle: tuple[str, list[str], list[str]]
+) -> None:
+    secret, plain_codes, hashed_codes = totp_bundle
+    settings = Settings(
+        environment="development",
+        session_secret="test-session-secret-minimum-32-characters-long",
+        csrf_secret="test-csrf-secret-minimum-32-characters-long",
+        owner_email=TEST_EMAIL,
+        owner_password_hash=hash_password(TEST_PASSWORD),
+        totp_enabled=True,
+        owner_totp_secret=secret,
+        owner_recovery_code_hashes=",".join(hashed_codes),
+        dev_sqlite_path=str(tmp_path / "recovery_restart.db"),
+    )
+
+    first = TestClient(create_app(settings_override=settings))
+    first_headers = _csrf_headers(first)
+    assert first.post(
+        "/api/v1/auth/login",
+        json={"email": TEST_EMAIL, "password": TEST_PASSWORD},
+        headers=first_headers,
+    ).status_code == 200
+    assert first.post(
+        "/api/v1/auth/verify-2fa",
+        json={"code": plain_codes[0], "is_recovery_code": True},
+        headers=first_headers,
+    ).status_code == 200
+
+    second = TestClient(create_app(settings_override=settings))
+    second_headers = _csrf_headers(second)
+    assert second.post(
+        "/api/v1/auth/login",
+        json={"email": TEST_EMAIL, "password": TEST_PASSWORD},
+        headers=second_headers,
+    ).status_code == 200
+    reused = second.post(
+        "/api/v1/auth/verify-2fa",
+        json={"code": plain_codes[0], "is_recovery_code": True},
+        headers=second_headers,
+    )
+    assert reused.status_code == 401
+
+
 def test_totp_2fa_and_single_use_recovery_code(
     totp_bundle: tuple[str, list[str], list[str]],
 ) -> None:
