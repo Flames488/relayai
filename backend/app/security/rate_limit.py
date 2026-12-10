@@ -55,4 +55,37 @@ class LoginRateLimiter:
             self._locked_until.clear()
 
 
+class RequestRateLimiter:
+    """In-memory sliding-window limiter for general API traffic."""
+
+    def __init__(self) -> None:
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = Lock()
+
+    def check(
+        self,
+        key: str,
+        *,
+        limit: int,
+        window_seconds: int = 60,
+        now: float | None = None,
+    ) -> tuple[bool, int]:
+        ts = time.monotonic() if now is None else now
+        cutoff = ts - window_seconds
+        with self._lock:
+            bucket = self._hits[key]
+            while bucket and bucket[0] < cutoff:
+                bucket.popleft()
+            if len(bucket) >= limit:
+                retry_after = max(1, int(window_seconds - (ts - bucket[0])))
+                return False, retry_after
+            bucket.append(ts)
+            return True, 0
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
 login_rate_limiter = LoginRateLimiter()
+api_rate_limiter = RequestRateLimiter()

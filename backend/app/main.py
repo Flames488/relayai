@@ -19,8 +19,27 @@ from app.integrations.repository import (
     NotFoundError,
     RepositoryError,
 )
+from app.security.rate_limit import api_rate_limiter
 
 logger = logging.getLogger(__name__)
+
+
+def _apply_security_headers(response: Response, settings: Settings, path: str) -> None:
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    response.headers["Cache-Control"] = "no-store"
+    if path.startswith("/api/") or path == "/health":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        )
+    if settings.cookie_secure:
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
 
 
 def create_app(settings_override: Settings | None = None) -> FastAPI:
@@ -79,16 +98,35 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     async def request_context_and_headers(request: Request, call_next) -> Response:
         request_id = str(uuid.uuid4())
         start = time.perf_counter()
+        path = request.url.path
+
+        rate_limited = (
+            path.startswith("/api/")
+            and path != "/api/v1/health"
+            and not path.startswith("/api/v1/webhooks/")
+            and not path.startswith("/api/v1/telegram/")
+        )
+        if rate_limited:
+            client_ip = request.client.host if request.client else "unknown"
+            allowed, retry_after = api_rate_limiter.check(
+                client_ip, limit=settings.api_rate_limit_per_minute
+            )
+            if not allowed:
+                response = JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content={"detail": "Too many requests. Try again shortly."},
+                    headers={"Retry-After": str(retry_after), "X-Request-ID": request_id},
+                )
+                _apply_security_headers(response, settings, path)
+                return response
+
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
 
         response.headers["X-Request-ID"] = request_id
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Cache-Control"] = "no-store"
+        _apply_security_headers(response, settings, path)
 
-        if request.url.path != "/health":
+        if path != "/health":
             logger.info(
                 "HTTP request completed (%sms)",
                 duration_ms,

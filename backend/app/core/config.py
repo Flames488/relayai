@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     login_max_attempts: int = Field(default=5, ge=1, le=50)
     login_window_seconds: int = Field(default=300, ge=30, le=3600)
     login_lockout_seconds: int = Field(default=900, ge=60, le=86400)
+    api_rate_limit_per_minute: int = Field(default=120, ge=10, le=10000)
 
     # Local dev durable fallback (ignored when Supabase is configured; blocked in production)
     dev_sqlite_path: str = "data/relay_dev.db"

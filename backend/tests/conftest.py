@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.security.passwords import hash_password
-from app.security.rate_limit import login_rate_limiter
+from app.security.rate_limit import api_rate_limiter, login_rate_limiter
 from app.security.totp import (
     generate_recovery_codes,
     generate_totp_secret,
@@ -22,6 +22,7 @@ TEST_EMAIL = "owner@relay.local"
 @pytest.fixture(autouse=True)
 def reset_security_state() -> None:
     login_rate_limiter.reset()
+    api_rate_limiter.reset()
     recovery_code_tracker.reset()
 
 

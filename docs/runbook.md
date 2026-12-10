@@ -166,3 +166,14 @@ cd C:\Users\USER\OneDrive\Desktop\relay\backend
 cd C:\Users\USER\OneDrive\Desktop\relay\frontend
 npm run dev    # http://localhost:5174
 ```
+
+## 6. Pilot Gate
+
+Before a live pilot, complete every item in `docs/SECURITY_AUDIT.md`:
+
+- Provision Supabase, apply the migration, and verify default-deny RLS.
+- Configure xAI, a verified Resend domain, the Resend inbound webhook, and the Telegram bot/webhook.
+- Enable TOTP and verify recovery-code behavior.
+- Send one real approved email; verify one reply, decline, opt-out and bounce each stop follow-ups and suppress correctly.
+- Run `pip-audit` and `npm audit`, and complete a Supabase backup/restore drill.
+- Keep the pilot tightly capped and review every lead and message manually.
