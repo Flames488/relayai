@@ -86,7 +86,10 @@ export function ApprovalsPage() {
     try {
       const approval = await createApproval(draftId, 60);
       setNotice(
-        `Approval requested for version ${approval.approved_message_version}; it expires ${approval.expires_at}.`
+        `Approval requested for version ${approval.approved_message_version}; it expires ${approval.expires_at}. ` +
+          (approval.telegram_notified
+            ? "Telegram was notified."
+            : "Telegram is not configured; approve from this dashboard.")
       );
       await load();
     } catch (err) {

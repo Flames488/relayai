@@ -145,6 +145,7 @@ class ApprovalOut(BaseModel):
     expires_at: str
     decided_at: str | None
     created_at: str
+    telegram_notified: bool = False
 
 
 class OutboundMessageOut(BaseModel):

@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
     telegram_allowed_user_ids: str = ""
+    telegram_api_base_url: str = "https://api.telegram.org"
+    frontend_base_url: str = "http://localhost:5174"
 
     # Phase 3 discovery (public OpenStreetMap data via the Overpass API)
     overpass_api_url: str = "https://overpass-api.de/api/interpreter"
@@ -108,6 +110,14 @@ class Settings(BaseSettings):
     @property
     def recovery_code_hash_list(self) -> list[str]:
         return [item.strip().lower() for item in self.owner_recovery_code_hashes.split(",") if item.strip()]
+
+    @property
+    def telegram_allowed_user_id_set(self) -> set[str]:
+        return {
+            item.strip()
+            for item in self.telegram_allowed_user_ids.split(",")
+            if item.strip().lstrip("-").isdigit()
+        }
 
     @property
     def storage_backend(self) -> Literal["supabase", "sqlite_dev"]:

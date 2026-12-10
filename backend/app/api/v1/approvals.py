@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.integrations.deps import get_repository, get_resend_client
+from app.core.config import Settings, get_settings
+from app.integrations.deps import get_repository, get_resend_client, get_telegram_client
 from app.integrations.repository import RelayRepository
 from app.integrations.resend_client import EmailDeliveryError, EmailUnavailableError, ResendClient
+from app.integrations.telegram_client import (
+    TelegramClient,
+    TelegramDeliveryError,
+    TelegramUnavailableError,
+)
 from app.schemas.domain import (
     ApprovalCreate,
     ApprovalDecisionRequest,
@@ -19,6 +26,7 @@ from app.security.dependencies import OwnerPrincipal, require_owner
 from app.services.email_delivery import EmailDeliveryService, SendBlockedError
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("", response_model=list[ApprovalOut])
@@ -38,6 +46,8 @@ def create_approval(
     payload: ApprovalCreate,
     owner: Annotated[OwnerPrincipal, Depends(require_owner)],
     repo: Annotated[RelayRepository, Depends(get_repository)],
+    telegram: Annotated[TelegramClient, Depends(get_telegram_client)],
+    settings: Annotated[Settings, Depends(get_settings)],
     _csrf: Annotated[None, Depends(require_csrf)],
 ) -> ApprovalOut:
     created = repo.create_approval(
@@ -45,7 +55,20 @@ def create_approval(
         expires_in_minutes=payload.expires_in_minutes,
         actor_id=owner.email,
     )
-    return ApprovalOut(**created)
+    telegram_notified = False
+    if telegram.configured and settings.telegram_allowed_user_id_set:
+        try:
+            lead = repo.get_lead(created["lead_id"])
+            for chat_id in settings.telegram_allowed_user_id_set:
+                telegram.send_approval_request(
+                    chat_id=chat_id,
+                    approval=created,
+                    lead=lead,
+                )
+            telegram_notified = True
+        except (TelegramUnavailableError, TelegramDeliveryError) as exc:
+            logger.warning("Telegram approval notification failed: %s", exc)
+    return ApprovalOut(**created, telegram_notified=telegram_notified)
 
 
 @router.post("/{approval_id}/send", response_model=OutboundMessageOut)

@@ -6,6 +6,7 @@ from app.core.config import Settings
 from app.integrations.overpass import OverpassDiscoverySource
 from app.integrations.repository import RelayRepository, build_repository
 from app.integrations.resend_client import ResendClient
+from app.integrations.telegram_client import TelegramClient
 from app.integrations.xai_client import XAIClient
 
 
@@ -20,6 +21,19 @@ def get_repository(request: Request) -> RelayRepository:
         repo = build_repository(settings)
         request.app.state.repository = repo
     return repo
+
+
+def get_telegram_client(request: Request) -> TelegramClient:
+    client = getattr(request.app.state, "telegram_client", None)
+    if client is None:
+        settings: Settings = request.app.state.settings
+        client = TelegramClient(
+            bot_token=settings.telegram_bot_token,
+            api_base_url=settings.telegram_api_base_url,
+            frontend_base_url=settings.frontend_base_url,
+        )
+        request.app.state.telegram_client = client
+    return client
 
 
 def get_resend_client(request: Request) -> ResendClient:

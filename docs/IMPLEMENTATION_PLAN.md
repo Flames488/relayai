@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-10
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification:** 33 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
+**Verification:** 38 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
 
 This document tracks what is actually implemented. It does not claim an integration works until it has been exercised. No commit or push was performed.
 
@@ -18,7 +18,7 @@ This document tracks what is actually implemented. It does not claim an integrat
 | 3 | Lead discovery | **PARTIAL** | OpenStreetMap/Overpass adapter, bounded four-city search, evidence/provenance, dedup, React discovery form, mocked API tests. Live Overpass call not yet exercised against the public endpoint. |
 | 4 | Research & qualification | **PARTIAL** | xAI adapter, strict JSON schema, evidence-only prompt, fabricated-source stripping, persisted research runs, score/stage update, React research panel. Requires `XAI_API_KEY`; no live call tested. |
 | 5 | Outreach drafts | **PARTIAL** | AI draft generator with word/placeholder guards, versioned drafts, editing UI. Requires research + verified contact email. Manual drafts also supported. |
-| 6 | Human approval & Telegram | **PARTIAL** | Durable approval records, exact snapshots, expiry, version invalidation, dashboard approve/reject, single-use consumption on send. **Telegram bot not implemented.** |
+| 6 | Human approval & Telegram | **PARTIAL** | Durable approvals, exact snapshots, expiry, version invalidation, dashboard approve/reject, single-use consumption. Telegram webhook, allowlist, inline approve/reject, replay protection and commands implemented; live bot configuration not yet tested. |
 | 7 | Email sending & replies | **PARTIAL** | Resend adapter, idempotent send, daily cap, outbound records, approval/draft/lead state transitions, delivery UI. **Inbound reply detection not implemented.** |
 | 8 | Dashboard & PWA | **PARTIAL** | Overview, leads, detail, approvals, activity, settings; forest-green/cream/gold; manifest/icons/shell-only SW. Conversations/agents screens not built. |
 | 9 | Test, secure, launch pilot | **NOT STARTED** | No production pilot, RLS audit, or live provider E2E |
@@ -73,6 +73,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - `test_research.py` — persistence, fabricated-source stripping, schema rejection, 503 unconfigured.
 - `test_outreach.py` — research/contact prerequisites, version-1 draft, word/placeholder guards.
 - `test_email_delivery.py` — approved-only send, idempotency, daily cap, failure record, single consumption.
+- `test_telegram.py` — webhook secret, allowlist, inline approve/reject, replay protection, commands, notification dispatch.
 
 **No real Supabase, xAI, Resend, Telegram, or live Overpass call has been verified yet.**
 
@@ -97,8 +98,8 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - Add a website-content fetcher with robots.txt and SSRF protections only if evidence quality requires it.
 
 ### Phase 6 — Telegram
-- Implement bot token validation, webhook secret verification, numeric user allowlist, inline approve/reject/edit, callback expiry/replay protection, and audit actor `telegram`.
-- Reuse the existing approval state machine; do not create a second approval path.
+- Implemented: webhook secret verification, numeric allowlist, inline approve/reject, callback expiry/replay protection, approval-request notification, audit actor `telegram`, and `/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`.
+- Remaining: configure a real bot token, webhook secret, numeric user ID and public webhook URL; test against Telegram; add inline editing if required.
 
 ### Phase 7 — Inbound replies
 - Configure a supported Resend inbound/forwarding workflow.

@@ -132,8 +132,20 @@ Verify current official pricing, quotas, usage restrictions, and payment-method 
 
 ### Telegram
 
-- **Not implemented yet.** The environment variables exist as placeholders, but there is no bot, webhook, allowlist verification or callback handling.
-- Do not enable Telegram approval until Phase 6 is implemented and tested.
+- Implemented: webhook secret verification, numeric allowlist, inline approve/reject, replay/expiry protection, approval notifications, and read-only commands (`/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`).
+- Create a bot with `@BotFather`, then set:
+  - `TELEGRAM_BOT_TOKEN`
+  - `TELEGRAM_WEBHOOK_SECRET`
+  - `TELEGRAM_ALLOWED_USER_IDS` (comma-separated numeric IDs)
+  - `FRONTEND_BASE_URL` (public dashboard URL used in “View lead” links)
+- Register the webhook after the backend is publicly reachable:
+
+```powershell
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<backend-host>/api/v1/telegram/webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>"
+```
+
+- The bot does not send email. Approval is still required; sending remains a separate dashboard action.
+- Inline editing is not implemented in Telegram; the EDIT button redirects to the dashboard.
 
 ### Local run commands
 

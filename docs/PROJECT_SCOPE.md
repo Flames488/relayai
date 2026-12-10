@@ -2,7 +2,7 @@
 
 **Status:** Phase 0 documentation finalized **2026-12-10**. Release lock remains **PARTIAL** until Emmanuel resolves the open decisions at the end of this document.
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification basis:** direct repository audit performed 2026-12-10. Backend: **16 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded (built to a temporary directory during the audit). No application code was modified during this audit.
+**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **38 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
 
 ---
 
@@ -60,7 +60,7 @@ This section distinguishes what actually exists from what is planned. It is a sn
 | Local database contents | Development SQLite exists but currently contains **0 leads, 0 drafts, 0 approvals, 0 audit events** |
 | Supabase project | **Not configured** in the local environment; migration and RLS are **not verified against a real project** |
 | xAI / Resend | Provider adapters, strict schemas, research persistence, draft generation, outbound records and idempotent send implemented. **Credentials are absent**, so live calls are not tested. |
-| Telegram | **Not implemented**; no bot, webhook, allowlist or callback handling yet |
+| Telegram | Webhook secret verification, numeric allowlist, inline approve/reject, replay protection, `/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`, and approval-request notifications implemented. Needs bot token/webhook configuration; edit is redirected to the dashboard. |
 | React dashboard | Landing, login, overview, leads, lead detail, approvals, activity and settings screens exist and call the API |
 | Approvals / settings screens | Implemented in React with real API actions |
 | Conversations / agents screens | **Not implemented**; no fake navigation entries were added |
@@ -232,6 +232,8 @@ Reject, suppress, or route to manual review when:
 ---
 
 ## 13. Telegram Notification and Approval Workflow
+
+**Implementation status:** the webhook, secret-token check, numeric allowlist, inline approve/reject, replay/expiry protection, approval-request notification, and read-only commands are implemented and tested with a mocked Bot API. A real bot token and public webhook URL are still required. Editing redirects to the dashboard; the bot does not edit message text itself.
 
 - **Private control centre:** server-side allowlist of Emmanuel's numeric Telegram user ID(s). The bot token lives only in backend secrets. Webhook secret tokens and callback ownership are verified on every request. Possession of a bot token is never proof of admin identity.
 - **Approval payload:** business name, category, location, evidence/opportunity, recommended service, channel, and the exact proposed message.

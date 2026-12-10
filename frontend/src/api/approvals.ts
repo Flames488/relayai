@@ -65,6 +65,7 @@ export interface Approval {
   expires_at: string;
   decided_at: string | null;
   created_at: string;
+  telegram_notified: boolean;
 }
 
 export function listDrafts(params: { leadId?: string; status?: DraftStatus } = {}): Promise<Draft[]> {

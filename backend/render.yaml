@@ -54,6 +54,10 @@ services:
         sync: false
       - key: TELEGRAM_ALLOWED_USER_IDS
         sync: false
+      - key: TELEGRAM_API_BASE_URL
+        value: https://api.telegram.org
+      - key: FRONTEND_BASE_URL
+        sync: false
       - key: OVERPASS_API_URL
         value: https://overpass-api.de/api/interpreter
       - key: OVERPASS_USER_AGENT
