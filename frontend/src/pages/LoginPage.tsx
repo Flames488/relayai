@@ -8,7 +8,7 @@ export function LoginPage() {
   const location = useLocation();
   const redirectTo = (location.state as { from?: string } | null)?.from || "/app/overview";
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [requiresTotp, setRequiresTotp] = useState(false);
   const [code, setCode] = useState("");
@@ -21,7 +21,7 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const result = await loginOwner(email, password);
+      const result = await loginOwner(identifier, password);
       if (result.requires_totp) {
         setRequiresTotp(true);
       } else if (result.authenticated) {
@@ -83,13 +83,13 @@ export function LoginPage() {
         {!requiresTotp ? (
           <form onSubmit={handleLoginSubmit} className="stack">
             <label className="field">
-              <span>Owner email</span>
+              <span>Email or username</span>
               <input
-                type="email"
+                type="text"
                 autoComplete="username"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
               />
             </label>
             <label className="field">

@@ -87,6 +87,35 @@ def test_login_throttles_after_repeated_failures(client: TestClient) -> None:
     assert "Retry-After" in throttled.headers
 
 
+def test_login_accepts_configured_username_and_returns_display_name(tmp_path) -> None:
+    settings = Settings(
+        environment="development",
+        session_secret="test-session-secret-minimum-32-characters-long",
+        csrf_secret="test-csrf-secret-minimum-32-characters-long",
+        cors_origins="http://localhost:5174",
+        owner_email=TEST_EMAIL,
+        owner_display_name="Emmanuel Nwobodo",
+        owner_username="Emmanuel Nwobodo",
+        owner_password_hash=hash_password(TEST_PASSWORD),
+        dev_sqlite_path=str(tmp_path / "username_login.db"),
+    )
+    client = TestClient(create_app(settings_override=settings))
+    headers = _csrf_headers(client, origin="http://localhost:5174")
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "Emmanuel Nwobodo", "password": TEST_PASSWORD},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["authenticated"] is True
+
+    me = client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["display_name"] == "Emmanuel Nwobodo"
+    assert me.json()["username"] == "Emmanuel Nwobodo"
+
+
 def test_totp_2fa_and_single_use_recovery_code(
     totp_bundle: tuple[str, list[str], list[str]],
 ) -> None:

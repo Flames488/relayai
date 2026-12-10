@@ -98,6 +98,26 @@ class RelayRepository(Protocol):
         approver_id: str,
     ) -> dict[str, Any]: ...
 
+    def create_research_run(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]: ...
+    def list_research_runs(self, *, lead_id: str, limit: int = 20) -> list[dict[str, Any]]: ...
+
+    def get_approval(self, approval_id: str) -> dict[str, Any]: ...
+    def consume_approval(self, approval_id: str, *, actor_id: str) -> dict[str, Any]: ...
+    def mark_draft_sent(self, draft_id: str, *, actor_id: str) -> dict[str, Any]: ...
+    def get_outbound_by_idempotency_key(self, key: str) -> dict[str, Any] | None: ...
+    def create_outbound_message(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]: ...
+    def update_outbound_message(
+        self,
+        outbound_id: str,
+        *,
+        delivery_status: str,
+        provider_message_id: str | None,
+        error_detail: str | None,
+        sent_at: str | None,
+        actor_id: str,
+    ) -> dict[str, Any]: ...
+    def count_outbound_sent_since(self, since_iso: str) -> int: ...
+
     def is_suppressed(self, *, channel: str, identifier: str) -> bool: ...
     def list_audit_logs(
         self,
@@ -237,6 +257,23 @@ class SqliteDevRepository:
                   updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS research_runs (
+                  id TEXT PRIMARY KEY,
+                  lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+                  model TEXT NOT NULL DEFAULT '',
+                  prompt_version TEXT NOT NULL DEFAULT 'v1',
+                  inputs TEXT NOT NULL DEFAULT '{}',
+                  verified_facts TEXT NOT NULL DEFAULT '[]',
+                  hypotheses TEXT NOT NULL DEFAULT '[]',
+                  opportunity_summary TEXT NOT NULL DEFAULT '',
+                  recommended_service TEXT NOT NULL DEFAULT '',
+                  confidence REAL,
+                  rubric_breakdown TEXT NOT NULL DEFAULT '{}',
+                  score REAL,
+                  status TEXT NOT NULL DEFAULT 'completed',
+                  created_at TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS approvals (
                   id TEXT PRIMARY KEY,
                   draft_id TEXT NOT NULL REFERENCES message_drafts(id) ON DELETE CASCADE,
@@ -252,6 +289,26 @@ class SqliteDevRepository:
                   approver_id TEXT,
                   expires_at TEXT NOT NULL,
                   decided_at TEXT,
+                  created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS outbound_messages (
+                  id TEXT PRIMARY KEY,
+                  lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+                  conversation_id TEXT,
+                  draft_id TEXT NOT NULL REFERENCES message_drafts(id) ON DELETE RESTRICT,
+                  approval_id TEXT NOT NULL REFERENCES approvals(id) ON DELETE RESTRICT,
+                  channel TEXT NOT NULL DEFAULT 'email',
+                  recipient TEXT NOT NULL,
+                  subject TEXT NOT NULL DEFAULT '',
+                  body TEXT NOT NULL,
+                  message_version INTEGER NOT NULL,
+                  idempotency_key TEXT NOT NULL UNIQUE,
+                  provider TEXT NOT NULL DEFAULT 'resend',
+                  provider_message_id TEXT,
+                  delivery_status TEXT NOT NULL DEFAULT 'queued',
+                  error_detail TEXT,
+                  sent_at TEXT,
                   created_at TEXT NOT NULL
                 );
 
@@ -314,6 +371,15 @@ class SqliteDevRepository:
     def _row_to_task(row: sqlite3.Row) -> dict[str, Any]:
         d = dict(row)
         d["payload"] = json.loads(d.get("payload") or "{}")
+        return d
+
+    @staticmethod
+    def _row_to_research(row: sqlite3.Row) -> dict[str, Any]:
+        d = dict(row)
+        for key in ("inputs", "rubric_breakdown"):
+            d[key] = json.loads(d.get(key) or "{}")
+        for key in ("verified_facts", "hypotheses"):
+            d[key] = json.loads(d.get(key) or "[]")
         return d
 
     def _find_duplicate_lead(
@@ -676,6 +742,212 @@ class SqliteDevRepository:
                 "SELECT * FROM message_drafts WHERE id = ?", (draft_id,)
             ).fetchone()
             return dict(row)
+
+    def get_approval(self, approval_id: str) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone()
+            if not row:
+                raise NotFoundError("Approval record not found.")
+            return dict(row)
+
+    def consume_approval(self, approval_id: str, *, actor_id: str) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone()
+            if not row:
+                raise NotFoundError("Approval record not found.")
+            if row["status"] != "approved":
+                raise ConflictError("Only an approved record can be consumed.")
+            self._conn.execute(
+                "UPDATE approvals SET status = 'consumed' WHERE id = ?", (approval_id,)
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="approval.consumed",
+                entity_type="approval",
+                entity_id=approval_id,
+                metadata={},
+            )
+            self._conn.commit()
+            return dict(self._conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone())
+
+    def mark_draft_sent(self, draft_id: str, *, actor_id: str) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM message_drafts WHERE id = ?", (draft_id,)).fetchone()
+            if not row:
+                raise NotFoundError("Draft not found.")
+            now = _utc_iso()
+            self._conn.execute(
+                "UPDATE message_drafts SET status = 'sent', updated_at = ? WHERE id = ?",
+                (now, draft_id),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="draft.sent",
+                entity_type="draft",
+                entity_id=draft_id,
+                metadata={},
+            )
+            self._conn.commit()
+            updated = self._conn.execute(
+                "SELECT * FROM message_drafts WHERE id = ?", (draft_id,)
+            ).fetchone()
+            return dict(updated)
+
+    def get_outbound_by_idempotency_key(self, key: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM outbound_messages WHERE idempotency_key = ?", (key,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def create_outbound_message(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]:
+        outbound_id = str(uuid.uuid4())
+        now = _utc_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO outbound_messages (
+                  id, lead_id, conversation_id, draft_id, approval_id, channel, recipient,
+                  subject, body, message_version, idempotency_key, provider,
+                  provider_message_id, delivery_status, error_detail, sent_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    outbound_id,
+                    data["lead_id"],
+                    data.get("conversation_id"),
+                    data["draft_id"],
+                    data["approval_id"],
+                    data.get("channel", "email"),
+                    data["recipient"],
+                    data.get("subject", ""),
+                    data["body"],
+                    data["message_version"],
+                    data["idempotency_key"],
+                    data.get("provider", "resend"),
+                    data.get("provider_message_id"),
+                    data.get("delivery_status", "queued"),
+                    data.get("error_detail"),
+                    data.get("sent_at"),
+                    now,
+                ),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="email.queued",
+                entity_type="outbound_message",
+                entity_id=outbound_id,
+                metadata={"approval_id": data["approval_id"], "version": data["message_version"]},
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM outbound_messages WHERE id = ?", (outbound_id,)
+            ).fetchone()
+            return dict(row)
+
+    def update_outbound_message(
+        self,
+        outbound_id: str,
+        *,
+        delivery_status: str,
+        provider_message_id: str | None,
+        error_detail: str | None,
+        sent_at: str | None,
+        actor_id: str,
+    ) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM outbound_messages WHERE id = ?", (outbound_id,)
+            ).fetchone()
+            if not row:
+                raise NotFoundError("Outbound message not found.")
+            self._conn.execute(
+                """
+                UPDATE outbound_messages
+                SET delivery_status = ?, provider_message_id = ?, error_detail = ?, sent_at = ?
+                WHERE id = ?
+                """,
+                (delivery_status, provider_message_id, error_detail, sent_at, outbound_id),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action=f"email.{delivery_status}",
+                entity_type="outbound_message",
+                entity_id=outbound_id,
+                metadata={"provider_message_id": provider_message_id},
+            )
+            self._conn.commit()
+            updated = self._conn.execute(
+                "SELECT * FROM outbound_messages WHERE id = ?", (outbound_id,)
+            ).fetchone()
+            return dict(updated)
+
+    def count_outbound_sent_since(self, since_iso: str) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT COUNT(*) AS total FROM outbound_messages
+                WHERE created_at >= ? AND delivery_status IN ('sent', 'delivered')
+                """,
+                (since_iso,),
+            ).fetchone()
+            return int(row["total"])
+
+    def create_research_run(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]:
+        run_id = str(uuid.uuid4())
+        now = _utc_iso()
+        with self._lock:
+            lead = self._conn.execute("SELECT id FROM leads WHERE id = ?", (data["lead_id"],)).fetchone()
+            if not lead:
+                raise NotFoundError("Lead not found.")
+            self._conn.execute(
+                """
+                INSERT INTO research_runs (
+                  id, lead_id, model, prompt_version, inputs, verified_facts, hypotheses,
+                  opportunity_summary, recommended_service, confidence, rubric_breakdown,
+                  score, status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    data["lead_id"],
+                    data.get("model", ""),
+                    data.get("prompt_version", "v1"),
+                    json.dumps(data.get("inputs", {})),
+                    json.dumps(data.get("verified_facts", [])),
+                    json.dumps(data.get("hypotheses", [])),
+                    data.get("opportunity_summary", ""),
+                    data.get("recommended_service", ""),
+                    data.get("confidence"),
+                    json.dumps(data.get("rubric_breakdown", {})),
+                    data.get("score"),
+                    data.get("status", "completed"),
+                    now,
+                ),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="research.completed",
+                entity_type="lead",
+                entity_id=data["lead_id"],
+                metadata={"research_run_id": run_id, "model": data.get("model", "")},
+            )
+            self._conn.commit()
+            row = self._conn.execute("SELECT * FROM research_runs WHERE id = ?", (run_id,)).fetchone()
+            return self._row_to_research(row)
+
+    def list_research_runs(self, *, lead_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM research_runs WHERE lead_id = ? ORDER BY created_at DESC LIMIT ?",
+                (lead_id, limit),
+            ).fetchall()
+            return [self._row_to_research(row) for row in rows]
 
     def list_approvals(
         self, *, lead_id: str | None = None, status: str | None = None, limit: int = 50
@@ -1104,7 +1376,9 @@ class SupabaseRestRepository:
             headers=headers,
         )
         if resp.status_code == 409:
-            raise DuplicateLeadError("unknown", "unique_constraint")
+            if table == "leads":
+                raise DuplicateLeadError("unknown", "unique_constraint")
+            raise ConflictError(f"Supabase conflict on {table}.")
         if resp.status_code >= 400:
             raise RepositoryError(f"Supabase error ({resp.status_code}): {resp.text[:300]}")
         return resp
@@ -1341,6 +1615,181 @@ class SupabaseRestRepository:
         if status:
             params["status"] = f"eq.{status}"
         return self._request("GET", "approvals", params=params).json()
+
+    def get_approval(self, approval_id: str) -> dict[str, Any]:
+        rows = self._request(
+            "GET", "approvals", params={"id": f"eq.{approval_id}", "limit": "1"}
+        ).json()
+        if not rows:
+            raise NotFoundError("Approval record not found.")
+        return rows[0]
+
+    def mark_draft_sent(self, draft_id: str, *, actor_id: str) -> dict[str, Any]:
+        updated = self._request(
+            "PATCH",
+            "message_drafts",
+            params={"id": f"eq.{draft_id}"},
+            json_body={"status": "sent", "updated_at": _utc_iso()},
+        ).json()
+        if not updated:
+            raise NotFoundError("Draft not found.")
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="draft.sent",
+            entity_type="draft",
+            entity_id=draft_id,
+            metadata={},
+        )
+        return updated[0]
+
+    def consume_approval(self, approval_id: str, *, actor_id: str) -> dict[str, Any]:
+        approval = self.get_approval(approval_id)
+        if approval["status"] != "approved":
+            raise ConflictError("Only an approved record can be consumed.")
+        updated = self._request(
+            "PATCH",
+            "approvals",
+            params={"id": f"eq.{approval_id}"},
+            json_body={"status": "consumed"},
+        ).json()[0]
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="approval.consumed",
+            entity_type="approval",
+            entity_id=approval_id,
+            metadata={},
+        )
+        return updated
+
+    def get_outbound_by_idempotency_key(self, key: str) -> dict[str, Any] | None:
+        rows = self._request(
+            "GET",
+            "outbound_messages",
+            params={"idempotency_key": f"eq.{key}", "limit": "1"},
+        ).json()
+        return rows[0] if rows else None
+
+    def create_outbound_message(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]:
+        created = self._request(
+            "POST",
+            "outbound_messages",
+            json_body={
+                "lead_id": data["lead_id"],
+                "conversation_id": data.get("conversation_id"),
+                "draft_id": data["draft_id"],
+                "approval_id": data["approval_id"],
+                "channel": data.get("channel", "email"),
+                "recipient": data["recipient"],
+                "subject": data.get("subject", ""),
+                "body": data["body"],
+                "message_version": data["message_version"],
+                "idempotency_key": data["idempotency_key"],
+                "provider": data.get("provider", "resend"),
+                "delivery_status": data.get("delivery_status", "queued"),
+            },
+        ).json()[0]
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="email.queued",
+            entity_type="outbound_message",
+            entity_id=created["id"],
+            metadata={"approval_id": data["approval_id"], "version": data["message_version"]},
+        )
+        return created
+
+    def update_outbound_message(
+        self,
+        outbound_id: str,
+        *,
+        delivery_status: str,
+        provider_message_id: str | None,
+        error_detail: str | None,
+        sent_at: str | None,
+        actor_id: str,
+    ) -> dict[str, Any]:
+        updated = self._request(
+            "PATCH",
+            "outbound_messages",
+            params={"id": f"eq.{outbound_id}"},
+            json_body={
+                "delivery_status": delivery_status,
+                "provider_message_id": provider_message_id,
+                "error_detail": error_detail,
+                "sent_at": sent_at,
+            },
+        ).json()[0]
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action=f"email.{delivery_status}",
+            entity_type="outbound_message",
+            entity_id=outbound_id,
+            metadata={"provider_message_id": provider_message_id},
+        )
+        return updated
+
+    def count_outbound_sent_since(self, since_iso: str) -> int:
+        response = self._request(
+            "GET",
+            "outbound_messages",
+            params={
+                "select": "id",
+                "created_at": f"gte.{since_iso}",
+                "delivery_status": "in.(sent,delivered)",
+                "limit": "1000",
+            },
+            extra_headers={"Prefer": "count=exact"},
+        )
+        content_range = response.headers.get("content-range", "")
+        if "/" in content_range:
+            suffix = content_range.split("/")[-1]
+            if suffix.isdigit():
+                return int(suffix)
+        return len(response.json())
+
+    def create_research_run(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]:
+        created = self._request(
+            "POST",
+            "research_runs",
+            json_body={
+                "lead_id": data["lead_id"],
+                "model": data.get("model", ""),
+                "prompt_version": data.get("prompt_version", "v1"),
+                "inputs": data.get("inputs", {}),
+                "verified_facts": data.get("verified_facts", []),
+                "hypotheses": data.get("hypotheses", []),
+                "opportunity_summary": data.get("opportunity_summary", ""),
+                "recommended_service": data.get("recommended_service", ""),
+                "confidence": data.get("confidence"),
+                "rubric_breakdown": data.get("rubric_breakdown", {}),
+                "score": data.get("score"),
+                "status": data.get("status", "completed"),
+            },
+        ).json()[0]
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="research.completed",
+            entity_type="lead",
+            entity_id=data["lead_id"],
+            metadata={"research_run_id": created["id"], "model": data.get("model", "")},
+        )
+        return created
+
+    def list_research_runs(self, *, lead_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        return self._request(
+            "GET",
+            "research_runs",
+            params={
+                "select": "*",
+                "lead_id": f"eq.{lead_id}",
+                "order": "created_at.desc",
+                "limit": str(limit),
+            },
+        ).json()
 
     def is_suppressed(self, *, channel: str, identifier: str) -> bool:
         rows = self._request(

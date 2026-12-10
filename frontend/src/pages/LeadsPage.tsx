@@ -1,6 +1,12 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
+import {
+  DiscoveryOptions,
+  DiscoveryResult,
+  fetchDiscoveryOptions,
+  searchPublicListings,
+} from "../api/discovery";
 import { createLead, Lead, listLeads, WebsiteStatus } from "../api/leads";
 
 export function LeadsPage() {
@@ -23,6 +29,15 @@ export function LeadsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const [discoveryOpen, setDiscoveryOpen] = useState(false);
+  const [discoveryOptions, setDiscoveryOptions] = useState<DiscoveryOptions | null>(null);
+  const [discoveryCity, setDiscoveryCity] = useState("");
+  const [discoveryCategory, setDiscoveryCategory] = useState("");
+  const [discoveryLimit, setDiscoveryLimit] = useState(10);
+  const [discoveryResult, setDiscoveryResult] = useState<DiscoveryResult | null>(null);
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  const [discovering, setDiscovering] = useState(false);
+
   const loadLeads = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -40,6 +55,42 @@ export function LeadsPage() {
   useEffect(() => {
     void loadLeads();
   }, [loadLeads]);
+
+  useEffect(() => {
+    fetchDiscoveryOptions()
+      .then((options) => {
+        setDiscoveryOptions(options);
+        setDiscoveryCity(options.cities[0] ?? "");
+        setDiscoveryCategory(options.categories[0]?.value ?? "");
+      })
+      .catch(() => {
+        setDiscoveryError(
+          "Discovery options could not be loaded. Check that the backend is running."
+        );
+      });
+  }, []);
+
+  async function handleDiscover(event: FormEvent) {
+    event.preventDefault();
+    setDiscoveryError(null);
+    setDiscoveryResult(null);
+    setDiscovering(true);
+    try {
+      const result = await searchPublicListings({
+        city: discoveryCity,
+        category: discoveryCategory,
+        limit: discoveryLimit,
+      });
+      setDiscoveryResult(result);
+      await loadLeads();
+    } catch (err) {
+      setDiscoveryError(
+        err instanceof ApiError ? err.message : "Discovery search failed. No leads were created."
+      );
+    } finally {
+      setDiscovering(false);
+    }
+  }
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
@@ -77,14 +128,116 @@ export function LeadsPage() {
     <section className="stack">
       <div className="card page-head">
         <div>
-          <p className="eyebrow">PHASE 2 — DURABLE LEAD WORKSPACE</p>
+          <p className="eyebrow">ACQUISITION PIPELINE</p>
           <h1>Leads ({total})</h1>
-          <p className="muted">Create, search, filter, and inspect persisted leads.</p>
+          <p className="muted">
+            Discover from permitted public listings, then verify every record before outreach.
+          </p>
         </div>
-        <button className="btn btn-primary" type="button" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Close form" : "+ Add lead"}
-        </button>
+        <div className="hero-actions">
+          <button
+            className="btn btn-ghost"
+            type="button"
+            onClick={() => setDiscoveryOpen((value) => !value)}
+          >
+            {discoveryOpen ? "Close discovery" : "Find businesses"}
+          </button>
+          <button className="btn btn-primary" type="button" onClick={() => setShowForm((v) => !v)}>
+            {showForm ? "Close form" : "+ Add lead"}
+          </button>
+        </div>
       </div>
+
+      {discoveryOpen && (
+        <form className="card stack" onSubmit={handleDiscover}>
+          <div>
+            <h2>Find businesses</h2>
+            <p className="muted">
+              Source: {discoveryOptions?.source_label ?? "OpenStreetMap (Overpass API)"}. Search
+              one Nigerian city and one category at a time. Missing website data stays marked
+              unknown until verified.
+            </p>
+          </div>
+
+          {discoveryError && (
+            <div className="alert-error" role="alert">
+              {discoveryError}
+            </div>
+          )}
+
+          <div className="grid-two">
+            <label className="field">
+              <span>City</span>
+              <select
+                value={discoveryCity}
+                onChange={(event) => setDiscoveryCity(event.target.value)}
+                required
+              >
+                {(discoveryOptions?.cities ?? []).map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Category</span>
+              <select
+                value={discoveryCategory}
+                onChange={(event) => setDiscoveryCategory(event.target.value)}
+                required
+              >
+                {(discoveryOptions?.categories ?? []).map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Maximum new leads</span>
+              <input
+                type="number"
+                min={1}
+                max={discoveryOptions?.max_results ?? 25}
+                value={discoveryLimit}
+                onChange={(event) => setDiscoveryLimit(Number(event.target.value))}
+              />
+            </label>
+          </div>
+
+          <div className="hero-actions">
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={discovering || !discoveryOptions || !discoveryCity || !discoveryCategory}
+            >
+              {discovering ? "Searching public listings..." : "Search public listings"}
+            </button>
+            {discoveryOptions && (
+              <a
+                className="muted small"
+                href={discoveryOptions.terms_url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Source usage policy ↗
+              </a>
+            )}
+          </div>
+
+          {discoveryResult && (
+            <div className="discovery-result" role="status">
+              <strong>{discoveryResult.message}</strong>
+              <span className="muted small">
+                Discovered {discoveryResult.discovered_count}; created{" "}
+                {discoveryResult.created_count}; duplicates skipped{" "}
+                {discoveryResult.skipped_duplicate_count}.
+              </span>
+            </div>
+          )}
+        </form>
+      )}
 
       {showForm && (
         <form className="card stack" onSubmit={handleCreate}>

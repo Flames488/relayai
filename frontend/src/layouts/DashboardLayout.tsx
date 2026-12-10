@@ -24,12 +24,21 @@ export function DashboardLayout() {
           <NavLink to="/app/leads" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
             Leads
           </NavLink>
+          <NavLink
+            to="/app/approvals"
+            className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}
+          >
+            Approvals
+          </NavLink>
           <NavLink to="/app/activity" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
             Activity
           </NavLink>
+          <NavLink to="/app/settings" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
+            Settings
+          </NavLink>
         </nav>
         <div className="nav-actions">
-          <span className="pill">{session.owner_email}</span>
+          <span className="pill">{session.display_name || session.owner_email}</span>
           <button className="btn btn-ghost" type="button" onClick={handleLogout}>
             Sign out
           </button>

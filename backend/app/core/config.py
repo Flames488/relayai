@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
 
     owner_email: str = ""
+    owner_display_name: str = ""
+    owner_username: str = ""
     owner_password_hash: str = ""
     totp_enabled: bool = False
     owner_totp_secret: str = ""
@@ -58,6 +60,11 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
     telegram_allowed_user_ids: str = ""
+
+    # Phase 3 discovery (public OpenStreetMap data via the Overpass API)
+    overpass_api_url: str = "https://overpass-api.de/api/interpreter"
+    overpass_user_agent: str = "Relay/0.3 (private business-development assistant)"
+    discovery_min_interval_seconds: int = Field(default=2, ge=1, le=60)
 
     _ephemeral_session_secret: str = PrivateAttr(default="")
     _ephemeral_csrf_secret: str = PrivateAttr(default="")

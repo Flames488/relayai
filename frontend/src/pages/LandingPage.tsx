@@ -19,12 +19,11 @@ export function LandingPage() {
       </header>
 
       <section className="hero-card">
-        <p className="eyebrow">PHASE 1 FOUNDATION · APPROVAL-FIRST ASSISTANT</p>
+        <p className="eyebrow">PRIVATE BUSINESS ACQUISITION WORKSPACE</p>
         <h1>Find the right businesses. Stay in control of every message.</h1>
         <p className="lede">
-          Relay is a private, single-owner business development workspace. Research, qualification,
-          outreach drafting, Telegram approvals, and Resend email delivery are being built phase by
-          phase with explicit human control.
+          Relay discovers permitted public listings, keeps evidence attached to every lead, and
+          requires your explicit approval before any message leaves the workspace.
         </p>
         <div className="hero-actions">
           <Link className="btn btn-primary" to="/login">

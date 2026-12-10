@@ -38,11 +38,11 @@ export function OverviewPage() {
     <section className="stack">
       <div className="card page-head">
         <div>
-          <p className="eyebrow">PHASE 2 — DATABASE & CORE API</p>
-          <h1>Authenticated Owner Workspace</h1>
+          <p className="eyebrow">OWNER WORKSPACE</p>
+          <h1>Workspace overview</h1>
           <p className="muted">
-            Leads, drafts, approvals, settings, and audit logs are backed by durable database APIs.
-            Discovery, AI research, Telegram, and Resend delivery follow in Phases 3–7.
+            Leads, drafts, approvals, settings and audit records are served by the backend API.
+            Integration status below reflects the server's actual configuration.
           </p>
         </div>
         <Link className="btn btn-primary" to="/app/leads">
@@ -85,15 +85,15 @@ export function OverviewPage() {
               </li>
               <li>
                 <span>xAI / Grok</span>
-                <strong>{readiness.integrations.xai_configured ? "Configured" : "Pending (Phase 4)"}</strong>
+                <strong>{readiness.integrations.xai_configured ? "Configured" : "Not configured"}</strong>
               </li>
               <li>
                 <span>Telegram Bot</span>
-                <strong>{readiness.integrations.telegram_configured ? "Configured" : "Pending (Phase 6)"}</strong>
+                <strong>{readiness.integrations.telegram_configured ? "Configured" : "Not configured"}</strong>
               </li>
               <li>
                 <span>Resend Email</span>
-                <strong>{readiness.integrations.resend_configured ? "Configured" : "Pending (Phase 7)"}</strong>
+                <strong>{readiness.integrations.resend_configured ? "Configured" : "Not configured"}</strong>
               </li>
             </ul>
             <p className="muted">{readiness.render_notes}</p>

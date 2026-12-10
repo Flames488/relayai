@@ -95,3 +95,52 @@ Verify current official pricing, quotas, usage restrictions, and payment-method 
 - **xAI API (Grok):** Paid API billing/credits separate from consumer Grok offerings (`https://docs.x.ai/`).
 - **Resend:** Free tier daily/monthly email caps, domain verification, and inbound email availability (`https://resend.com/docs`).
 - **Telegram Bot API:** Free webhook/polling limits (`https://core.telegram.org/bots/api`).
+
+## 5. Phase 3–7 Configuration
+
+### Supabase (durable source of truth)
+
+1. Create a Supabase project.
+2. Open the SQL editor and run `database/migrations/001_initial_schema.sql`.
+3. Set backend variables:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY` (backend only, never `VITE_*`)
+4. Restart the backend. `/api/v1/system/readiness` should report `storage_backend: supabase`.
+5. Verify RLS remains default-deny for anon/authenticated browser keys and that only the service role reaches the tables.
+
+### xAI research and drafting
+
+- Set `XAI_API_KEY`, `XAI_MODEL` (default `grok-3-mini`), and optionally `XAI_BASE_URL`.
+- Without the key, research and generation return an honest `503`; no fake result is saved.
+- Confirm current xAI API pricing and usage limits before enabling it.
+
+### Resend approved email
+
+- Verify a sending domain in Resend (SPF, DKIM, DMARC).
+- Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` on the backend.
+- Without these, the send endpoint returns `503`; no message is marked sent.
+- Inbound reply detection is **not implemented**; do not enable follow-ups.
+
+### Discovery (OpenStreetMap / Overpass)
+
+- No API key is required.
+- Default: `OVERPASS_API_URL=https://overpass-api.de/api/interpreter`.
+- Public Overpass capacity can return `502`; Relay reports that honestly and creates no leads. Retry later or configure another permitted instance.
+- Discovery is bounded to one Nigerian city and one category per request.
+
+### Telegram
+
+- **Not implemented yet.** The environment variables exist as placeholders, but there is no bot, webhook, allowlist verification or callback handling.
+- Do not enable Telegram approval until Phase 6 is implemented and tested.
+
+### Local run commands
+
+```powershell
+# Backend
+cd C:\Users\USER\OneDrive\Desktop\relay\backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# Frontend
+cd C:\Users\USER\OneDrive\Desktop\relay\frontend
+npm run dev    # http://localhost:5174
+```

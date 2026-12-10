@@ -23,3 +23,15 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 def constant_time_email_match(provided: str, expected: str) -> bool:
     return hmac.compare_digest(provided.strip().lower(), expected.strip().lower())
+
+
+def constant_time_identifier_match(provided: str, *allowed: str) -> bool:
+    """Compare a login identifier against every configured owner identifier."""
+    candidate = provided.strip().lower()
+    matched = False
+    for value in allowed:
+        if not value.strip():
+            continue
+        if hmac.compare_digest(candidate, value.strip().lower()):
+            matched = True
+    return matched

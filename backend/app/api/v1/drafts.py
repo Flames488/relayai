@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.integrations.deps import get_repository
+from app.integrations.deps import get_ai_client, get_repository
 from app.integrations.repository import RelayRepository
+from app.integrations.xai_client import AIResponseError, AIUnavailableError, XAIClient
 from app.schemas.domain import DraftCreate, DraftOut, DraftStatus, DraftUpdate
+from app.schemas.outreach import DraftGenerationRequest
 from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
+from app.services.outreach import OutreachGenerationError, OutreachService
 
 router = APIRouter(prefix="/drafts", tags=["drafts"])
 
@@ -33,6 +36,28 @@ def create_draft(
     _csrf: Annotated[None, Depends(require_csrf)],
 ) -> DraftOut:
     created = repo.create_draft(payload.model_dump(), actor_id=owner.email)
+    return DraftOut(**created)
+
+
+@router.post("/generate", response_model=DraftOut, status_code=status.HTTP_201_CREATED)
+def generate_draft(
+    payload: DraftGenerationRequest,
+    owner: Annotated[OwnerPrincipal, Depends(require_owner)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+    ai_client: Annotated[XAIClient, Depends(get_ai_client)],
+    _csrf: Annotated[None, Depends(require_csrf)],
+) -> DraftOut:
+    service = OutreachService(repo, ai_client)
+    try:
+        created = service.generate(lead_id=payload.lead_id, actor_id=owner.email)
+    except OutreachGenerationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except AIUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except AIResponseError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     return DraftOut(**created)
 
 

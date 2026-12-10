@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.integrations.deps import get_repository
+from app.integrations.deps import get_ai_client, get_repository
 from app.integrations.repository import RelayRepository
+from app.integrations.xai_client import AIResponseError, AIUnavailableError, XAIClient
 from app.schemas.domain import (
     LeadCreate,
     LeadDetailResponse,
@@ -14,8 +15,10 @@ from app.schemas.domain import (
     LeadStage,
     LeadUpdate,
 )
+from app.schemas.research import ResearchRunListResponse, ResearchRunOut
 from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
+from app.services.research import ResearchService
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -69,6 +72,41 @@ def get_lead_detail(
         approvals=approvals,
         activity=activity,
     )
+
+
+@router.post("/{lead_id}/research", response_model=ResearchRunOut)
+def run_lead_research(
+    lead_id: str,
+    owner: Annotated[OwnerPrincipal, Depends(require_owner)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+    ai_client: Annotated[XAIClient, Depends(get_ai_client)],
+    _csrf: Annotated[None, Depends(require_csrf)],
+) -> ResearchRunOut:
+    service = ResearchService(repo, ai_client)
+    try:
+        result = service.run(lead_id=lead_id, actor_id=owner.email)
+    except AIUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except AIResponseError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+    return ResearchRunOut(**result)
+
+
+@router.get("/{lead_id}/research", response_model=ResearchRunListResponse)
+def list_lead_research(
+    lead_id: str,
+    _: Annotated[OwnerPrincipal, Depends(require_owner)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+) -> ResearchRunListResponse:
+    repo.get_lead(lead_id)
+    rows = repo.list_research_runs(lead_id=lead_id, limit=20)
+    return ResearchRunListResponse(items=[ResearchRunOut(**row) for row in rows])
 
 
 @router.patch("/{lead_id}", response_model=LeadOut)

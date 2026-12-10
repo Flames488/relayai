@@ -9,6 +9,8 @@ export interface LoginResult {
 export interface OwnerSession {
   authenticated: boolean;
   owner_email: string;
+  display_name: string;
+  username: string;
   environment: string;
   totp_enabled: boolean;
 }
@@ -42,11 +44,11 @@ export function fetchCurrentOwner(): Promise<OwnerSession> {
   return apiRequest<OwnerSession>("/api/v1/auth/me");
 }
 
-export function loginOwner(email: string, password: string): Promise<LoginResult> {
+export function loginOwner(identifier: string, password: string): Promise<LoginResult> {
   return apiRequest<LoginResult>("/api/v1/auth/login", {
     method: "POST",
     requireCsrf: true,
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ identifier, password }),
   });
 }
 

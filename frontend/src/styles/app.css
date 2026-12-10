@@ -1,12 +1,13 @@
 :root {
-  --bg: #0b1020;
-  --panel: #121c30;
-  --line: rgba(177, 194, 225, 0.16);
-  --text: #f4f7ff;
-  --muted: #98a6bf;
-  --accent: #59d6a0;
-  --primary: #7359e8;
-  --danger: #f29a9a;
+  --bg: #f6f1e6;
+  --panel: #fffcf5;
+  --line: rgba(11, 59, 46, 0.16);
+  --text: #14251f;
+  --muted: #5d6c64;
+  --accent: #0b3b2e;
+  --primary: #0b3b2e;
+  --gold: #b8893b;
+  --danger: #a33a3a;
 }
 
 * {
@@ -62,7 +63,7 @@ a {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--gold);
 }
 
 .nav-actions,
@@ -130,7 +131,7 @@ h2 {
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: #0d1526;
+  background: #fffdf8;
   color: var(--text);
   font: inherit;
 }
@@ -152,9 +153,9 @@ h2 {
 
 .nav-pill.active,
 .nav-pill:hover {
-  color: var(--text);
+  color: var(--accent);
   border-color: var(--line);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(11, 59, 46, 0.07);
 }
 
 .page-head {
@@ -232,12 +233,16 @@ h2 {
 
 .btn-primary {
   background: var(--primary);
-  color: #fff;
+  color: #fff9ed;
+}
+
+.btn-primary:hover {
+  background: #0f4d3b;
 }
 
 .btn-ghost {
   border-color: var(--line);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(11, 59, 46, 0.04);
   color: var(--text);
 }
 
@@ -256,10 +261,57 @@ h2 {
   gap: 12px;
   padding: 12px 14px;
   border-radius: 8px;
-  background: rgba(242, 154, 154, 0.12);
-  border: 1px solid rgba(242, 154, 154, 0.35);
+  background: rgba(163, 58, 58, 0.09);
+  border: 1px solid rgba(163, 58, 58, 0.3);
   color: var(--danger);
   margin-bottom: 12px;
+}
+
+.discovery-result,
+.notice-success {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(11, 59, 46, 0.07);
+  border: 1px solid rgba(11, 59, 46, 0.2);
+  color: var(--text);
+}
+
+.approval-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(11, 59, 46, 0.025);
+}
+
+.draft-snapshot {
+  white-space: pre-wrap;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffdf8;
+  font-size: 0.92rem;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.status-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+h3 {
+  margin: 0 0 6px;
 }
 
 .status-list {

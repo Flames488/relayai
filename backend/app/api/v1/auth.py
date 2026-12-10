@@ -4,12 +4,12 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.core.config import Settings, get_settings
 from app.security.csrf import generate_csrf_token, require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
-from app.security.passwords import constant_time_email_match, verify_password
+from app.security.passwords import constant_time_identifier_match, verify_password
 from app.security.rate_limit import login_rate_limiter
 from app.security.sessions import (
     create_2fa_challenge_token,
@@ -25,8 +25,19 @@ _CHALLENGE_COOKIE = "relay_2fa_challenge"
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=254)
+    email: str | None = Field(default=None, min_length=3, max_length=254)
+    identifier: str | None = Field(default=None, min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=512)
+
+    @model_validator(mode="after")
+    def require_identifier(self) -> LoginRequest:
+        if not (self.identifier or self.email):
+            raise ValueError("An email or username is required.")
+        return self
+
+    @property
+    def login_id(self) -> str:
+        return (self.identifier or self.email or "").strip()
 
 
 class LoginResponse(BaseModel):
@@ -47,6 +58,8 @@ class CsrfResponse(BaseModel):
 class MeResponse(BaseModel):
     authenticated: bool
     owner_email: str
+    display_name: str
+    username: str
     environment: str
     totp_enabled: bool
 
@@ -104,7 +117,8 @@ def login(
             detail="Owner credentials are not configured on the backend.",
         )
 
-    throttle_key = _client_key(request, payload.email)
+    login_id = payload.login_id
+    throttle_key = _client_key(request, login_id)
     allowed, retry_after = login_rate_limiter.check_allowed(throttle_key)
     if not allowed:
         logger.warning("Owner login throttled", extra={"event": "auth.login.throttled"})
@@ -114,9 +128,11 @@ def login(
             headers={"Retry-After": str(retry_after)},
         )
 
-    email_ok = constant_time_email_match(payload.email, settings.owner_email)
+    identifier_ok = constant_time_identifier_match(
+        login_id, settings.owner_email, settings.owner_username
+    )
     password_ok = verify_password(payload.password, settings.owner_password_hash)
-    if not (email_ok and password_ok):
+    if not (identifier_ok and password_ok):
         lockout = login_rate_limiter.record_failure(
             key=throttle_key,
             max_attempts=settings.login_max_attempts,
@@ -234,6 +250,8 @@ def get_me(
     return MeResponse(
         authenticated=True,
         owner_email=owner.email,
+        display_name=settings.owner_display_name.strip() or owner.email,
+        username=settings.owner_username.strip() or owner.email,
         environment=settings.environment,
         totp_enabled=settings.totp_enabled,
     )

@@ -147,6 +147,25 @@ class ApprovalOut(BaseModel):
     created_at: str
 
 
+class OutboundMessageOut(BaseModel):
+    id: str
+    lead_id: str
+    draft_id: str
+    approval_id: str
+    channel: str
+    recipient: str
+    subject: str
+    body: str
+    message_version: int
+    idempotency_key: str
+    provider: str
+    provider_message_id: str | None
+    delivery_status: str
+    error_detail: str | None
+    sent_at: str | None
+    created_at: str
+
+
 class LeadDetailResponse(BaseModel):
     lead: LeadOut
     drafts: list[DraftOut]

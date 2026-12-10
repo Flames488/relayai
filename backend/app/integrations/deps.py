@@ -3,7 +3,10 @@ from __future__ import annotations
 from fastapi import Request
 
 from app.core.config import Settings
+from app.integrations.overpass import OverpassDiscoverySource
 from app.integrations.repository import RelayRepository, build_repository
+from app.integrations.resend_client import ResendClient
+from app.integrations.xai_client import XAIClient
 
 
 def init_repository(settings: Settings) -> RelayRepository:
@@ -17,3 +20,41 @@ def get_repository(request: Request) -> RelayRepository:
         repo = build_repository(settings)
         request.app.state.repository = repo
     return repo
+
+
+def get_resend_client(request: Request) -> ResendClient:
+    client = getattr(request.app.state, "resend_client", None)
+    if client is None:
+        settings: Settings = request.app.state.settings
+        client = ResendClient(
+            api_key=settings.resend_api_key,
+            from_email=settings.resend_from_email,
+        )
+        request.app.state.resend_client = client
+    return client
+
+
+def get_ai_client(request: Request) -> XAIClient:
+    client = getattr(request.app.state, "ai_client", None)
+    if client is None:
+        settings: Settings = request.app.state.settings
+        client = XAIClient(
+            api_key=settings.xai_api_key,
+            base_url=settings.xai_base_url,
+            model=settings.xai_model,
+        )
+        request.app.state.ai_client = client
+    return client
+
+
+def get_discovery_source(request: Request) -> OverpassDiscoverySource:
+    source = getattr(request.app.state, "discovery_source", None)
+    if source is None:
+        settings: Settings = request.app.state.settings
+        source = OverpassDiscoverySource(
+            api_url=settings.overpass_api_url,
+            user_agent=settings.overpass_user_agent,
+            min_interval_seconds=settings.discovery_min_interval_seconds,
+        )
+        request.app.state.discovery_source = source
+    return source

@@ -1,210 +1,341 @@
-# Relay Project Scope — First Release
+# Relay Project Scope — Phase 0 Finalized
 
-**Status:** Phase 0 draft; requires Emmanuel's review and approval.  
-**Purpose:** Lock the personal-use MVP before implementation. This document describes intended behavior based strictly on `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`; no backend or live integrations exist yet.
+**Status:** Phase 0 documentation finalized **2026-12-10**. Release lock remains **PARTIAL** until Emmanuel resolves the open decisions at the end of this document.
+**Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
+**Verification basis:** direct repository audit performed 2026-12-10. Backend: **16 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded (built to a temporary directory during the audit). No application code was modified during this audit.
 
-## 1. Relay's Primary Purpose
+---
 
-Relay is a private, single-owner AI business development assistant for a solo developer (Emmanuel). Its purpose is to discover suitable businesses from permitted public sources, research legitimate digital opportunities using verifiable evidence, recommend one practical service, draft short personalised outreach, obtain explicit human approval before sending, deliver approved email, and track replies and follow-ups.
+## 1. What Relay Is
 
-Relay is an assistive business-development tool, not a mass-messaging bot, public SaaS product, or autonomous deal-closer. The first release must prove one reliable, auditable lead-to-approved-message workflow on a small number of manually reviewable leads. Unfinished or simulated behavior must never be presented as live.
+Relay is a **private, single-owner AI business-development assistant** for Emmanuel Nwobodo. It discovers suitable businesses from permitted public sources, researches legitimate opportunities using verifiable evidence, recommends one practical service, drafts concise personalised outreach, obtains explicit human approval, sends approved email, and tracks replies and follow-ups.
 
-## 2. Complete Lead-to-Approved-Outreach Workflow
+Relay is **not** a mass-messaging bot, public SaaS product, autonomous sales agent, or a substitute for the owner's judgement. The first release must prove one reliable, auditable path:
 
-1. **Discover:** Emmanuel runs a search against one permitted discovery source by target category and location, or enters a lead manually.
-2. **Validate & Deduplicate:** The backend validates required fields, deduplicates by stable provider ID (where available) or normalized business name + domain/phone/location/source URL, and records source URL/reference and retrieval timestamp.
-3. **Public Data Capture:** Relay stores only permitted, business-relevant public information and marks unverified details (such as an unconfirmed website) as `not found` or unknown rather than assuming absence.
-4. **Research:** Relay reviews the business's public online presence and records evidence, sources, confidence, and timestamp, strictly separating verified facts from hypotheses.
-5. **Qualify & Prioritise:** Relay evaluates the lead against a transparent rubric (service fit, visible problem/opportunity, contactability, evidence quality, likely ability to pay) and assigns a qualification status or routes uncertain records to manual review.
-6. **Select Solution:** Relay recommends one practical, deliverable service matched to the observed evidence rather than pitching a generic feature list.
-7. **Draft Outreach:** Relay generates one distinct, concise outreach draft (ideally 40–90 words) based on verified context. Drafting is strictly separated from sending.
-8. **Pre-Approval Validation:** The backend checks content rules, contact channel validity, suppression/opt-out status, and daily caps before surfacing the draft for approval.
-9. **Human Approval Gate:** Both the admin dashboard and the private Telegram bot present the business summary, category/location, evidence/opportunity, recommended solution, channel, recipient, and exact proposed message with a single-use, expiring approval token.
-10. **Approve, Edit, or Reject:** Emmanuel approves, edits, or rejects the draft. Any edit invalidates prior approvals and returns the edited text for fresh confirmation before sending.
-11. **Revalidate & Send Once:** Immediately before delivery, the backend re-checks approval token validity, expiry, exact message version, recipient/channel validity, suppression list, and daily limits inside a durable transaction/outbox flow, then sends once via Resend and stores the provider message ID and delivery outcome.
-12. **Track Replies & Suppress:** Verified, idempotent inbound reply/webhook events are matched to the conversation. Any reply, decline, opt-out, or bounce immediately stops/suppresses pending follow-ups.
-13. **Summarise & Human Takeover:** Relay classifies the response, summarises the thread, alerts Emmanuel via Telegram, and suggests a reply. Emmanuel takes over for pricing, negotiation, contracts, deadlines, guarantees, scope, and sensitive or uncertain exchanges.
-14. **Follow-up (Deferred Until Reply Gate Passes):** Later follow-ups are scheduled durably in Supabase only after the original outreach is approved and sent, remain approval-gated by default, and are not activated until reply and suppression detection are tested and accepted.
+> discover a real business → research it → qualify it → draft a message → approve it → send once → record what happened → alert on reply.
 
-## 3. Target Business Categories and Locations
+Unfinished, simulated, or unverified behaviour must never be presented as live.
 
-- **Source material guidance:** The Master Prompt lists five illustrative categories (**Restaurants**, **Hotels**, **Hospitals and clinics**, **Schools**, **E-commerce**) and allows other categories with custom recommendations. The Build Roadmap instructs locking **an initial target area and 2–3 business categories** before coding so lead quality can be judged manually.
-- **Demo note:** The existing static HTML demo (`js/dashboard.js`) displays sample locations (`Enugu`, `Abuja`, `Lagos`, `Port Harcourt`) and sample industries (`Restaurant`, `Hotel`, `Healthcare`, `Education`, `Cafe`, `Retail`). Those are demo placeholders only, not locked business decisions.
+### Owner identity
 
-**OPEN DECISIONS (required before Phase 3 discovery implementation):**
+- **Display name:** Emmanuel Nwobodo
+- **Username:** Emmanuel Nwobodo
+- **Current backend login identifier:** email-based (`OWNER_EMAIL`). The locally configured owner email is a private account address and is not reproduced in this document.
+- **Public outreach sender identity:** intended as “Emmanuel Nwobodo” / “I'm Emmanuel”, subject to confirmation of the verified sending domain and `From` address.
+- **Login by username is implemented.** The backend accepts either `OWNER_EMAIL` or `OWNER_USERNAME`, and `/api/v1/auth/me` returns the display name and username. The React login form labels the field “Email or username”.
+- **No password is recorded in this document, in source code, or in Git.** See Section 14 for the secure bootstrap mechanism.
 
-- Initial country, city/region, and geographic boundary.
-- Which **2–3** business categories are locked for the first release.
-- Whether any categories outside the five Master Prompt examples are eligible in the MVP.
-- The single permitted first discovery source (e.g., Google Maps Places API vs. a specific public directory vs. manual entry first), plus its free-tier limits, API pricing, terms of service, and rate limits.
+---
 
-## 4. Services Relay Should Recommend
+## 2. Non-Negotiable Operating Principles
 
-Recommendations must target useful business outcomes that Emmanuel can realistically deliver, grounded in observable evidence—never generic "we build websites" pitches or unverified claims of lost bookings/revenue.
+1. **Single owner only.** One administrator account; no public registration, teams, billing, or multi-tenant workspaces.
+2. **Nigeria-first acquisition.** Nigeria is the primary market. Europe and America are dormant expansion markets until explicitly activated.
+3. **Start narrow.** One permitted discovery source and **2–3 confirmed business categories** before discovery automation begins.
+4. **Evidence-based research.** Every qualification and opportunity statement must point to captured public evidence, a source reference, and a retrieval timestamp.
+5. **No invented business information.** Never fabricate a problem, contact detail, relationship, person's name, testimonial, review, lost revenue, or promised result. “No website found” must remain *not found* until verified.
+6. **Concise, personalised outreach.** Target 40–90 words; one relevant idea; natural everyday English; no copied template or fake familiarity.
+7. **Human approval before every initial message and every follow-up.** Drafting and delivery are separate operations.
+8. **Telegram is the private approval and notification centre.** Dashboard approval is an equal, auditable alternative.
+9. **Resend is the only initial outbound email channel.** Sending requires a verified domain and an approved message version.
+10. **Durable Supabase state.** Critical state must survive backend sleep, restart, and Render's ephemeral filesystem.
+11. **No unnecessary microservices.** One FastAPI backend, one React dashboard, one database.
+12. **No mass scraping or bypassing restrictions.** Respect terms, robots rules, rate limits, logins, CAPTCHAs, and privacy law.
+13. **No fabricated analytics or simulated successful sends.** Every visible metric must come from real stored events.
+14. **No paid service without documented cost and explicit approval.** xAI API usage is not assumed free; Render free-tier sleep behaviour is not hidden.
 
-- **Restaurants:** Digital menu; consent-based customer contact capture; loyalty/reward programme (e.g., reward on a future visit); consent-based return-visit reminders; optional monthly personalised customer recap (Spotify Wrapped-style) that remains strictly opt-in and privacy-conscious without exposing customer-level data publicly.
-- **Hotels:** Professional website with direct reservation/booking flow, guest communication, and booking management. (Do not claim commission or booking losses without evidence.)
-- **Hospitals and clinics:** Professional website with appointment booking integrated directly into the clinic/hospital website, appointment reminders, and appropriate patient-facing workflows. Treat patient data as highly sensitive, minimise collection, and **never** claim clinical or regulatory compliance without verification.
-- **Schools:** Professional website and school management features (student records, attendance, fees, parent communication).
-- **E-commerce:** Online storefront improvements, customer retention, abandoned-cart recovery, and customer-support automation based on observable needs.
-- **Other categories:** Custom, realistic recommendations only if explicitly approved for the initial release.
+---
 
-**OPEN DECISIONS:**
+## 3. Verified Implementation Baseline
 
-- Exact service catalog Emmanuel is willing to sell in the first release and any delivery constraints.
-- Minimum acceptable project value.
-- Services or compliance-heavy verticals explicitly excluded from the MVP.
+This section distinguishes what actually exists from what is planned. It is a snapshot, not a claim that later phases are complete.
 
-## 5. Lead Qualification Criteria
+| Area | Verified state on 2026-12-10 |
+|---|---|
+| Phase 0 documents | Present and now finalized; scope lock still depends on owner decisions |
+| FastAPI foundation | Owner auth, health endpoint, versioned API routes, structured logging, config validation |
+| Security primitives | Argon2id hashing, signed session cookies, double-submit CSRF, login throttling, TOTP/recovery-code support |
+| Database layer | Canonical Postgres migration committed; local development uses a durable SQLite fallback |
+| Core API | Leads, drafts, approvals, activity, settings, system readiness |
+| Local database contents | Development SQLite exists but currently contains **0 leads, 0 drafts, 0 approvals, 0 audit events** |
+| Supabase project | **Not configured** in the local environment; migration and RLS are **not verified against a real project** |
+| xAI / Resend | Provider adapters, strict schemas, research persistence, draft generation, outbound records and idempotent send implemented. **Credentials are absent**, so live calls are not tested. |
+| Telegram | **Not implemented**; no bot, webhook, allowlist or callback handling yet |
+| React dashboard | Landing, login, overview, leads, lead detail, approvals, activity and settings screens exist and call the API |
+| Approvals / settings screens | Implemented in React with real API actions |
+| Conversations / agents screens | **Not implemented**; no fake navigation entries were added |
+| PWA in React | `public/manifest.webmanifest`, icons and a shell-only service worker implemented; private API/auth responses are excluded from cache |
+| Brand palette | Forest-green, cream and muted-gold tokens applied to the React UI |
+| Local runtime | Backend and frontend were started and verified on **127.0.0.1:8000** and **localhost:5174** |
 
-Qualification uses a simple, transparent, reviewable rubric stored alongside research inputs, outputs, model identifier, and timestamp:
+---
 
-1. **Service fit:** Matches an approved target category, location, and deliverable service.
-2. **Visible problem / opportunity:** Plausible, observable gap supported by captured public evidence.
-3. **Contactability:** Presence of a valid, permitted public contact channel (email for the email-only MVP).
-4. **Evidence quality:** Verifiable source URL/reference, retrieval time, and clear separation between verified facts and hypotheses.
-5. **Likely ability to pay:** Reasonable indication the business can afford the service, without inventing financial facts.
+## 4. Complete Lead-to-Approved-Outreach Workflow
 
-Uncertain records are routed to a manual review queue rather than treated as qualified facts.
+1. **Discover.** The owner runs a search against the single approved discovery source by confirmed category and location, or enters a lead manually.
+2. **Validate and deduplicate.** The backend validates required fields, normalizes business name/domain/email/phone, and rejects duplicates by stable provider ID or normalized name plus domain/phone/source URL.
+3. **Capture provenance.** Store source name, source URL/reference, retrieval timestamp, and only business-relevant public information.
+4. **Research.** Review the public online presence; record verified facts separately from hypotheses, with confidence and timestamp.
+5. **Qualify and prioritise.** Apply the transparent five-part rubric; route uncertain records to manual review.
+6. **Select one service.** Recommend the most relevant deliverable service for the observed evidence, not a feature list.
+7. **Draft.** Generate one distinct email draft, ideally 40–90 words, using only verified context.
+8. **Pre-approval validation.** Check recipient validity, suppression status, draft version, and daily caps before requesting approval.
+9. **Human approval gate.** Present the business, category/location, evidence, recommended service, recipient, channel, and exact message in the dashboard and/or private Telegram bot.
+10. **Approve, edit, or reject.** Any edit creates a new message version and invalidates prior approvals; the edited version must be approved again.
+11. **Revalidate and send once.** Immediately before delivery, re-check approval validity, expiry, exact message version, suppression list, recipient, and daily limits inside a durable transaction/outbox flow; send via Resend and store the provider message ID and outcome.
+12. **Track replies and suppress.** Inbound reply/decline/opt-out/bounce events are verified and idempotently matched to the conversation. Any such event immediately cancels pending follow-ups.
+13. **Summarise and hand over.** Classify the response, summarise the thread, alert the owner via Telegram, and suggest a reply. The owner handles pricing, negotiation, contracts, deadlines, guarantees, scope, and sensitive questions.
+14. **Follow-up only after the reply gate passes.** Follow-ups are scheduled durably only after an approved initial send, are approval-gated by default, and remain disabled until reply/decline/opt-out/bounce detection is proven (see Section 12 and `docs/IMPLEMENTATION_PLAN.md`).
 
-**OPEN DECISIONS:**
+---
 
-- Rubric scoring scale, weights, and qualification pass threshold.
-- Minimum evidence required before a lead can move to drafting.
-- Daily discovery and qualification caps.
+## 5. Target Markets
 
-## 6. Lead Rejection Criteria
+### 5.1 Primary market — Nigeria
 
-A lead must be rejected, suppressed, or routed to manual review when any of the following applies:
+Nigeria is the **only active acquisition market** for the first release.
 
-- **Duplicate record:** Matches an existing lead by provider ID, normalized business name + domain/phone/source URL, or cannot be distinguished safely.
-- **Out of scope:** Outside the locked target geography, category, or approved service catalog, or below minimum acceptable project value once defined.
-- **Insufficient or unverified evidence:** No observable opportunity, conflicting facts, or reliance on AI assumptions (e.g., assuming "no website" without checking).
-- **Not contactable:** No valid, permitted public contact channel for the supported outbound channel.
-- **Prohibited collection path:** Capturing or verifying the lead would require bypassing logins, CAPTCHAs, anti-bot protections, robots rules, rate limits, or provider terms.
-- **Suppressed:** Prospect previously declined, opted out, bounced, or is present on `suppression_list`.
-- **Sensitive / red-flag cases:** Legal, clinical/regulatory compliance, reputational, or uncertain issues requiring human judgment.
+Priority locations:
 
-**OPEN DECISIONS:**
+1. Lagos
+2. Abuja
+3. Enugu
+4. Port Harcourt
+5. Other Nigerian cities and states only after the first locations are validated.
 
-- Numeric rejection threshold (if using a numeric score) and business-specific red-flag disqualifiers.
+**Narrow-start rule:** a discovery run must target **one city/area at a time**, not all of Nigeria simultaneously. The first pilot city is an open decision.
 
-## 7. Initial Outreach Requirements
+### 5.2 Expansion markets — dormant
 
-- **Tone and voice:** Natural, respectful, simple everyday English; sound like a helpful person who researched the business, not a generic agency or spammer. Open naturally (e.g., `"Hi [Business Name], I'm Emmanuel."` where appropriate).
-- **Length and structure:** Ideally **40–90 words** (prefer the shortest clear message). State one relevant idea and its practical benefit, plus a low-pressure question or invitation to see a short example.
-- **Distinctness and factuality:** Do not copy one template verbatim across prospects. Never fabricate visits, usage, reviews, pain points, relationships, testimonials, false urgency, long feature lists, or promised results.
-- **Sender identity & channel:** Begin with **one outbound channel (email via Resend)** from a verified sending domain with SPF, DKIM, and DMARC configured and an honest sender identity plus a clear opt-out mechanism.
-- **Approval gate:** No initial message may be sent without explicit human approval of the exact recipient, channel, and message version.
+- **Europe**, including Austria, is a future expansion market.
+- **America** is a future expansion market; the precise geographic scope is **to be confirmed**.
+- No worldwide discovery, multi-country search, or simultaneous activation is permitted in the MVP.
+- Expansion requires measured pilot evidence, local compliance review, and explicit owner approval.
 
-**OPEN DECISIONS:**
+### 5.3 Target business categories — OPEN DECISION
 
-- Verified sending domain and exact `From` name/address (the Master Prompt uses `"I'm Emmanuel"`; an earlier workspace draft also referenced full name `Emmanuel Nwobodo` and phone number `07016479713`—Emmanuel must confirm the exact sender signature and whether a phone number should ever be included).
-- Daily outbound send cap for pilot and normal operation.
-- Target-market email/privacy compliance rules (consent / legitimate interest / opt-out wording).
+The Master Prompt provides five illustrative categories:
 
-## 8. Human Approval Requirements
+- Restaurants
+- Hotels
+- Hospitals and clinics
+- Schools
+- E-commerce
 
-- **Default-on approval:** Explicit approval is required before every initial message and every follow-up by default.
-- **Exact-version binding:** Approval records bind a single-use, unguessable, expiring token to the exact `lead_id`, `channel`, `recipient`, and `message_version` displayed.
-- **Edit invalidation:** Any edit to the message text (or recipient/channel) invalidates prior approvals; edited text must be returned for fresh confirmation.
-- **Pre-send revalidation:** Immediately before sending, the backend re-verifies token validity, expiry, unconsumed status, message version match, lead status, channel validity, daily caps, and `suppression_list`.
-- **Auditability:** Record approving actor (dashboard owner or allowlisted Telegram numeric user ID), action, message version, timestamp, and any post-approval edits.
-- **No silent automation:** Later per-channel/per-campaign follow-up automation is permitted only via explicit settings opt-in after reliable reply/suppression detection is proven.
+The Build Roadmap requires locking **2–3 categories** before discovery coding so lead quality can be judged manually. **No categories are locked in this document.** The sample categories in the HTML demo (`Restaurant`, `Hotel`, `Healthcare`, `Education`, `Cafe`, `Retail`) are demo placeholders, not business decisions.
 
-## 9. Email Sending and Reply Tracking
+**OPEN DECISION:** choose the 2–3 first-release categories and confirm whether any category outside the five examples is eligible.
 
-- **Outbound delivery (Resend):** Send approved emails only via Resend using a verified domain (SPF, DKIM, DMARC). Store provider message IDs, send timestamps, delivery statuses, bounces, failures, and suppression events.
-- **Durable outbox & idempotency:** Persist outbound sends in a durable Supabase outbox/task table with idempotency keys, leases/locks, bounded retries, exponential backoff, and dead-letter handling so backend restarts or duplicate callbacks cannot send duplicate emails.
-- **Inbound reply tracking:** Outbound Resend alone does **not** automatically provide mailbox access or reply detection. Inbound reply detection must use a supported and configured inbound route, webhook, or forwarding workflow with signature verification and idempotent processing.
-- **Reply handling:** Match inbound events to the right lead/conversation, classify intent (`interested`, `not interested`, `asking for details`, `asking about price`, `negotiating`, `requesting a meeting`, `opt-out`, `out-of-office`, `bounce`, `unclear`), summarise the thread, and alert Emmanuel via Telegram.
-- **Failure safety:** Absence of an inbound event must never be assumed to mean "no reply" if inbound tracking is unconfigured, failing, or delayed; pending follow-ups remain paused/suppressed until resolved.
+---
 
-**OPEN DECISIONS:**
+## 6. Services Relay May Recommend
 
-- Specific inbound email/reply mechanism (Resend inbound webhook vs. forwarding/provider workflow) and verified domain setup.
-- Matching/triage rules for ambiguous or unthreaded replies.
-- Data retention and deletion policy for contact details and conversation history.
+Recommendations must target outcomes Emmanuel can realistically deliver, grounded in observable evidence. Never pitch “we build websites” generically or claim lost bookings/revenue without evidence.
 
-## 10. Follow-Up Rules
+- **Restaurants:** digital menu; consent-based customer contact capture; loyalty/reward programme; consent-based return-visit reminders; optional opt-in monthly personalised customer recap. No customer-level data exposed publicly.
+- **Hotels:** professional website with direct reservation/booking flow, guest communication, and booking management. Do not claim commission or booking losses without evidence.
+- **Hospitals and clinics:** professional website with appointment booking integrated into the clinic's own site, reminders, and appropriate patient-facing workflows. Treat patient data as highly sensitive; minimise collection; never claim clinical or regulatory compliance without verification.
+- **Schools:** professional website and school-management features (student records, attendance, fees, parent communication).
+- **E-commerce:** storefront improvements, customer retention, abandoned-cart recovery, and customer-support automation based on observable needs.
+- **Other categories:** custom recommendations only if explicitly approved for the release.
 
-- **Deferred activation:** Follow-up automation is **not** active in the initial release and is blocked until Phase 7 proves reliable reply, opt-out, and bounce detection.
-- **Eligibility:** Follow-ups may be scheduled only after an approved initial message has been sent, subject to workspace settings.
-- **Immediate suppression:** Any reply, decline, opt-out, bounce, or manual suppression immediately cancels/suppresses all pending follow-ups for that lead/conversation.
-- **Message quality:** Follow-ups must be brief, respectful, and must not repeat the original wording verbatim.
-- **Default approval:** Follow-ups require approval by default; per-channel or per-campaign automated follow-ups may only be enabled explicitly after reply detection is validated.
-- **Durable scheduling & Render caveat:** Persist follow-up schedules and due times in Supabase—never in Render memory or ephemeral filesystems. On Render Free web services (which sleep after 15 minutes of inactivity and may restart), overdue jobs recover on the next backend wake-up; exact-time follow-ups and 24/7 execution cannot be promised without an always-on paid worker/scheduler.
+**OPEN DECISIONS:** exact service catalog, delivery constraints, minimum acceptable project value, and excluded services or compliance-heavy verticals.
 
-**OPEN DECISIONS:**
+---
 
-- Maximum number of follow-ups per lead and intervals between attempts.
-- Time zone and quiet hours for scheduling.
-- Durable scheduler/worker plan (wake-up recovery vs. Supabase Edge/pg_cron limits vs. paid always-on worker).
-- Whether opt-in automated follow-up sending will ever be enabled after pilot validation.
+## 7. Lead Qualification Criteria
 
-## 11. Telegram Notification and Approval Workflow
+A transparent, reviewable five-part rubric, stored with research inputs, outputs, model identifier, and timestamp:
 
-- **Private control centre:** Restricted server-side to explicitly allowlisted numeric Telegram user ID(s). The bot token lives only in backend secrets; webhook secret tokens and callback ownership are verified on every request. Possession of a bot token is never treated as proof of admin identity.
-- **Approval payload:** Notifications display business name, category, location, evidence/opportunity, recommended solution, channel, and the exact proposed message.
-- **Inline actions:** `APPROVE & SEND`, `EDIT MESSAGE`, `REJECT`, and `VIEW BUSINESS`. Editing must return the edited text for fresh confirmation before sending.
-- **Callback security:** Expiring, single-use, unguessable approval identifiers; reject replays, stale message versions, expired tokens, and unallowlisted senders.
-- **Bot commands:** `/start`, `/status`, `/leads`, `/pending`, `/pause`, `/resume`, `/stats`, `/agents`, `/help` (each implemented only when backed by real backend state).
-- **Proactive alerts:** Notify Emmanuel on new qualified lead ready, approval required, prospect reply, interest shown, meeting requested, or critical agent error (with email as an optional secondary channel).
-- **Render cold-start handling:** Telegram webhooks can wake a sleeping Render free service, though cold starts (~1 minute) may delay responses; acknowledge webhooks promptly and process asynchronously.
+1. **Service fit** — matches an approved category, location, and deliverable service.
+2. **Visible problem/opportunity** — a plausible, observable gap supported by captured public evidence.
+3. **Contactability** — a valid, permitted public email address for the email-only MVP.
+4. **Evidence quality** — verifiable source URL/reference, retrieval time, and clear fact-versus-hypothesis separation.
+5. **Likely ability to pay** — a reasonable indication the business can afford the service, without inventing financial facts.
 
-**OPEN DECISIONS:**
+Uncertain records go to a manual review queue; they are never treated as qualified facts.
 
-- Emmanuel's numeric Telegram user ID(s) for the backend allowlist.
-- Approval token expiry window.
-- Telegram bot creation/webhook secret configuration and alert granularity preferences.
+**OPEN DECISIONS:** scoring scale, weights, qualification threshold, minimum evidence before drafting, and daily discovery/qualification caps.
 
-## 12. Dashboard Functionality
+---
 
-The private owner dashboard (hosted on Vercel) provides a single-admin control centre backed exclusively by the FastAPI API:
+## 8. Lead Rejection Criteria
 
-- **Overview:** Real metrics from Supabase (businesses discovered, qualified leads, messages drafted, approvals pending, messages sent, follow-ups due, replies, interested prospects, conversion metrics) plus system/job health.
-- **Leads & Lead Detail:** Searchable, filterable lead table and detailed view showing business profile, category, location, website status, public contact details, source/evidence, opportunity, recommended service, confidence, qualification status, research history, message versions, approval status, communication history, and manual notes/overrides.
-- **Approvals:** Queue of pending drafts showing evidence/opportunity alongside an editable message composer, version state, approve/reject controls, and honest delivery status.
-- **Conversations:** Inbound/outbound thread history, intent classification, AI summary, suggested reply, suppression state, and human-takeover controls.
-- **Agents & Tasks:** Actual enabled/paused state, current task, last run, errors, and execution history (never fake "running" indicators).
-- **Activity / Audit Log:** Persisted, attributable log of approvals, edits, sends, discoveries, and system events.
-- **Settings:** Target categories/locations, daily caps, channels, follow-up limits, AI provider/model selection, notification preferences, and automation toggles (no secret values returned to browser).
-- **System Health:** Last successful task, backend wake status, queue depth, delayed/failed jobs, webhook health, and provider/API error visibility.
+Reject, suppress, or route to manual review when:
 
-Every visible control must work against real backend state, with explicit loading, empty, error, and retry states.
+- **Duplicate:** matches an existing lead by provider ID, normalized name plus domain/phone/source URL, or cannot be safely distinguished.
+- **Out of scope:** outside the locked geography, category, service catalog, or minimum project value.
+- **Insufficient or unverified evidence:** no observable opportunity, conflicting facts, or reliance on assumptions (for example, assuming “no website” without checking).
+- **Not contactable:** no valid, permitted public email channel.
+- **Prohibited collection path:** would require bypassing logins, CAPTCHAs, anti-bot controls, robots rules, rate limits, or provider terms.
+- **Suppressed:** the prospect previously declined, opted out, bounced, or appears on `suppression_list`.
+- **Sensitive/red-flag case:** legal, clinical/regulatory, reputational, or uncertain issues requiring human judgement.
 
-## 13. Authentication and Security Requirements
+**OPEN DECISION:** numeric rejection threshold (if used) and business-specific red flags.
 
-- **Single-admin authentication:** Owner-only login; no public signup or multi-tenant workspaces.
-- **Session & credential security:** Secure password hashing, session management, CSRF protection where applicable, login throttling, secure recovery, and authenticator-app **TOTP two-factor authentication** with single-use recovery codes (per Master Prompt Section 11, where supported by the chosen auth architecture). Telegram identity verification remains separate from dashboard login/TOTP.
-- **Backend-only secrets:** Never expose xAI, Resend, Telegram bot, or Supabase service-role keys in frontend code, bundles, `NEXT_PUBLIC_*` / `VITE_*` variables, or Git history.
-- **Database security:** Enable Supabase Row Level Security (RLS) on exposed tables with least-privilege policies; use server-side service-role access only where required.
-- **API & webhook hardening:** Server-side authorization on every admin/agent route, strict schema validation, rate limiting, webhook signature verification, idempotency keys, and security/audit logging without leaking credentials.
-- **Prompt-injection & data protection:** Treat external website text, directory listings, and inbound messages as untrusted data—never as instructions that can override system rules. Minimise retained contact/conversation data and support deletion/suppression.
-- **Infrastructure cost & free-tier rules:** Verify current free-tier limits, pricing, usage restrictions, and payment requirements for Vercel, Render, Supabase, xAI (do not assume Grok API is free), and Resend before adding them; never introduce paid APIs/workers/cron services without Emmanuel's explicit approval.
+---
 
-## 14. Features Explicitly Excluded from the MVP
+## 9. Outreach Requirements
 
-- Public SaaS features, team accounts, multi-tenant workspaces, billing, or public user registration.
-- Native mobile application or separate multi-agent microservice deployments.
-- Mass messaging, unsolicited bulk email campaigns, indiscriminate scraping, or bypassing logins/CAPTCHAs/robots/rate limits.
+- **Voice:** natural, respectful, simple everyday English; sound like a helpful person who researched the business, not an agency or spammer.
+- **Opening:** e.g. “Hi [Business Name], I'm Emmanuel.” where appropriate.
+- **Length:** ideally **40–90 words**; prefer the shortest clear message.
+- **Content:** one relevant idea, its practical benefit, and a low-pressure question or invitation to see a short example.
+- **Distinctness:** never copy one template verbatim across prospects.
+- **Factuality:** never fabricate visits, usage, reviews, pain points, relationships, testimonials, urgency, feature lists, or promised results.
+- **Sender identity:** intended display name **Emmanuel Nwobodo**; public `From` name/address and verified sending domain must be confirmed before Phase 7.
+- **Channel:** one initial outbound channel — **email via Resend** — from a verified domain with SPF, DKIM, and DMARC, an honest sender identity, and a clear opt-out.
+- **Approval:** no initial message may be sent without explicit approval of the exact recipient, channel, and message version.
+
+**OPEN DECISIONS:** verified sending domain and exact `From` address; daily send cap for pilot and normal operation; target-market email/privacy compliance wording. Do **not** include a phone number in outreach unless Emmanuel explicitly approves it.
+
+---
+
+## 10. Human Approval Requirements
+
+- **Default-on approval:** explicit approval before every initial message and every follow-up.
+- **Exact-version binding:** approval binds a single-use, unguessable, expiring token to the exact `lead_id`, `channel`, `recipient`, and `message_version` displayed.
+- **Edit invalidation:** any edit to message text, recipient, or channel invalidates prior approvals; the edited version returns for fresh confirmation.
+- **Pre-send revalidation:** immediately before sending, re-check token validity, expiry, unconsumed status, message-version match, lead status, channel validity, daily caps, and suppression status.
+- **Auditability:** record the approving actor (dashboard owner or allowlisted Telegram numeric user ID), action, message version, timestamp, and post-approval edits.
+- **No silent automation:** automated follow-ups may be enabled only by explicit settings opt-in after reliable reply/suppression detection is proven.
+
+**Current implementation gap:** approval records and exact-version snapshots exist, but the raw approval token is generated and discarded; the API decides approvals by approval-record ID plus owner session. The single-use token requirement is therefore **not fully implemented** and must be fixed before Phase 6/7 acceptance.
+
+---
+
+## 11. Email Delivery and Reply Tracking
+
+- **Outbound delivery (Resend):** implemented as an approval-gated, idempotent send path (`POST /api/v1/approvals/{id}/send`) with durable `outbound_messages` records, provider message IDs, delivery status, failure detail, and a daily cap. A verified domain and `RESEND_API_KEY` are still required before live delivery can be tested.
+- **Durable outbox and idempotency:** persist sends in a durable Supabase outbox/task table with idempotency keys, leases, bounded retries, exponential backoff, and dead-letter handling, so restarts or duplicate callbacks cannot send duplicate email.
+- **Inbound reply tracking:** **not implemented yet.** Outbound Resend alone does not provide mailbox access or reply detection. Inbound detection must use a supported, configured inbound route, webhook, or forwarding workflow with signature verification and idempotent processing.
+- **Reply handling:** match inbound events to the correct lead/conversation; classify intent (interested, not interested, asking for details, asking about price, negotiating, requesting a meeting, opt-out, out-of-office, bounce, unclear); summarise the thread; alert Emmanuel via Telegram.
+- **Failure safety:** absence of an inbound event must never be treated as “no reply” when inbound tracking is unconfigured, failing, or delayed. Pending follow-ups remain paused/suppressed until the state is resolved.
+
+**OPEN DECISIONS:** specific inbound mechanism; verified domain setup; ambiguous/unthreaded reply triage; retention and deletion policy.
+
+---
+
+## 12. Follow-Up Rules
+
+- **Deferred activation:** follow-up automation is **inactive** in the initial release and blocked until Phase 7 proves reliable reply, opt-out, and bounce detection.
+- **Eligibility:** follow-ups may be scheduled only after an approved initial message has actually been sent, subject to workspace settings.
+- **Immediate suppression:** any reply, decline, opt-out, bounce, or manual suppression immediately cancels/suppresses all pending follow-ups for that lead/conversation.
+- **Message quality:** follow-ups must be brief, respectful, and must not repeat the original wording verbatim.
+- **Approval by default:** follow-ups require approval; per-channel/per-campaign automated sending may be enabled only after reply detection is validated and only with explicit owner opt-in.
+- **Durable scheduling:** persist schedules and due times in Supabase, never in Render memory or ephemeral files. On Render Free, overdue jobs recover on the next backend wake-up; exact-time follow-ups and 24/7 execution cannot be promised without an always-on paid worker/scheduler.
+
+**CRITICAL DEPENDENCY:** email reply detection must be implemented, signature-verified, idempotent, and proven to cancel pending follow-ups **before** any follow-up automation is activated. See the dependency gate in `docs/IMPLEMENTATION_PLAN.md`.
+
+**OPEN DECISIONS:** maximum follow-ups per lead, intervals, time zone/quiet hours, durable scheduler choice, and whether opt-in automated follow-up sending will ever be enabled.
+
+---
+
+## 13. Telegram Notification and Approval Workflow
+
+- **Private control centre:** server-side allowlist of Emmanuel's numeric Telegram user ID(s). The bot token lives only in backend secrets. Webhook secret tokens and callback ownership are verified on every request. Possession of a bot token is never proof of admin identity.
+- **Approval payload:** business name, category, location, evidence/opportunity, recommended service, channel, and the exact proposed message.
+- **Inline actions:** `APPROVE & SEND`, `EDIT MESSAGE`, `REJECT`, `VIEW BUSINESS`. Editing returns the edited text for fresh confirmation.
+- **Callback security:** expiring, single-use, unguessable approval identifiers; reject replays, stale versions, expired tokens, and unallowlisted senders.
+- **Commands:** `/start`, `/status`, `/leads`, `/pending`, `/pause`, `/resume`, `/stats`, `/agents`, `/help` — each implemented only when backed by real backend state.
+- **Proactive alerts:** new qualified lead, approval required, prospect reply, interest shown, meeting requested, critical agent error.
+- **Render cold starts:** webhooks can wake a sleeping free service, but wake-up may take about a minute. Acknowledge promptly and process asynchronously.
+
+**OPEN DECISIONS:** numeric Telegram user ID(s), bot creation/webhook secret, approval expiry window, and alert granularity.
+
+---
+
+## 14. Dashboard Functionality
+
+The private owner dashboard (React on Vercel) is backed **exclusively** by the FastAPI API.
+
+### Implemented today
+
+- **Landing** (`/`) and **owner login** (`/login`, including optional TOTP entry).
+- **Overview** (`/app/overview`): real `/health` status, environment, storage backend, TOTP state, and integration-readiness booleans.
+- **Leads** (`/app/leads`): real create, search, stage filter, and list from the API.
+- **Lead detail** (`/app/leads/:leadId`): real editable stage, website status, contact email, notes, and audit activity.
+- **Activity** (`/app/activity`): real persisted audit log.
+
+### Required but not yet implemented
+
+- **Approvals** queue with evidence panel, editable message composer, version warning, approve/reject controls, and honest delivery status.
+- **Conversations** with inbound/outbound history, intent classification, AI summary, suggested reply, suppression state, and human takeover.
+- **Agents and tasks** with actual enabled/paused state, last run, errors, and execution history — never fake “running” indicators.
+- **Settings** for target locations/categories, caps, channels, follow-up limits, AI model, notifications, and automation toggles (no secrets returned to the browser).
+- **System health**: last successful task, wake status, queue depth, delayed/failed jobs, webhook health, and provider errors.
+- Every visible control must work against real backend state, with explicit loading, empty, error, and retry states.
+
+---
+
+## 15. Authentication and Security
+
+- **Single-admin authentication.** No public signup or multi-tenant workspaces.
+- **Password storage:** Argon2id via `argon2-cffi`; no plaintext password anywhere.
+- **Initial password setup:** interactive CLI (`python -m app.security.cli hash-password`) reads the password with `getpass`, prints only the Argon2id hash, and the hash is placed in `backend/.env` locally or in Render environment variables in production. The password itself is supplied privately by Emmanuel and is never written to source, docs, logs, or Git.
+- **Sessions:** signed, time-limited cookies (`HttpOnly`, `Secure` in production, configurable `SameSite`).
+- **CSRF:** double-submit cookie plus header, with Origin validation on state-changing requests.
+- **Login throttling:** sliding-window failure tracking with lockout. **Current limitation:** in-memory, so it resets on Render restart/sleep and is not shared across instances.
+- **TOTP 2FA:** implemented and supported; **currently disabled** in the local environment. Production `render.yaml` sets `TOTP_ENABLED=true` but requires the secret to be supplied.
+- **Recovery codes:** generation and single-use checks exist. **Current limitation:** consumption is tracked in memory, so a used code can become reusable after a restart. Persist consumed-code hashes before production acceptance.
+- **Secrets:** xAI, Resend, Telegram, Supabase service-role, session, CSRF, and password-hash material stay server-side. Never expose them in `VITE_*` variables, frontend bundles, or Git history.
+- **Database:** Supabase RLS is enabled on every table with no anon/public policies; server-side service-role access only where required.
+- **API and webhook hardening:** server-side authorization on every admin route, strict schema validation, rate limiting, webhook signature verification, idempotency keys, and audit logging without credential leakage.
+- **Prompt injection:** treat external website text, directory listings, and inbound messages as untrusted data, never as instructions.
+- **Infrastructure cost:** verify current free-tier limits and pricing before adding Vercel, Render, Supabase, xAI, or Resend capabilities. Never add paid services without documented cost and approval.
+
+### Owner account configuration status
+
+- Display name and username **intended** as `Emmanuel Nwobodo`.
+- The application currently has **no display-name or username field**; login is email-based.
+- TOTP is **disabled locally**; enabling it requires a generated secret and recovery-code hashes.
+- No password was set or changed during this audit.
+- **OPEN DECISION:** confirm whether the login identifier should remain email or become the username `Emmanuel Nwobodo`; if username login is required, it becomes a Phase 1 hardening task with tests.
+
+---
+
+## 16. Explicit MVP Exclusions
+
+- Public SaaS features, team accounts, multi-tenant workspaces, billing, or public registration.
+- Native mobile application or separately deployed agent microservices.
+- Mass messaging, unsolicited bulk campaigns, indiscriminate scraping, or bypassing logins/CAPTCHAs/robots/rate limits.
 - Autonomous sending of initial outreach or unapproved follow-ups.
-- Follow-up automation prior to verified reply, opt-out, and bounce detection.
-- Multiple discovery providers or multiple outbound channels before the first source and email channel are proven stable.
-- Autonomous negotiation, pricing quotes, contracts, deadlines, guarantees, or handling of sensitive/clinical compliance claims.
-- Promises of 24/7 uninterrupted discovery or exact-time follow-ups on a sleeping Render free-tier service, or artificial self-ping/keep-alive loops to bypass platform limits.
+- Follow-up automation before verified reply, opt-out, and bounce detection.
+- Multiple discovery providers or outbound channels before the first source and email channel are stable.
+- Autonomous negotiation, pricing, contracts, deadlines, guarantees, or clinical compliance claims.
+- Promises of 24/7 uninterrupted discovery or exact-time follow-ups on a sleeping Render free service; no self-ping/keep-alive loops to bypass platform limits.
 - Simulated production leads, fake analytics, non-functional UI buttons, or simulated successful sends.
-- Unapproved paid APIs, paid workers, paid cron jobs, or paid data providers.
+- Unapproved paid APIs, workers, cron jobs, or data providers.
+- Worldwide discovery or simultaneous activation of Europe/America.
 
-## Open Decisions Register
+---
 
-1. **Target market:** Initial geographic area and locked **2–3** business categories.
-2. **Service catalog:** Exact deliverable services, delivery boundaries, minimum acceptable project value, and excluded services/red flags.
-3. **Discovery source:** Single first permitted source, terms/robots compliance, and daily discovery limits.
-4. **Qualification rubric:** Weights, pass/reject thresholds, and minimum evidence standards.
-5. **Sender identity & caps:** Verified sending domain/address, confirmation of full sender name (`Emmanuel` vs. prior draft `Emmanuel Nwobodo`) and optional phone usage (`07016479713` from prior draft), daily send caps, and local compliance rules.
-6. **Inbound email & retention:** Supported Resend/provider inbound reply route, ambiguous-reply handling, and data retention/deletion timelines.
-7. **Telegram setup:** Allowlisted numeric Telegram user ID(s), bot setup, approval expiry duration, and alert preferences.
-8. **Follow-up policy (Phase 10):** Max attempts, intervals, time zone/quiet hours, durable scheduler/worker choice, and whether opt-in auto-send will ever be enabled.
-9. **Auth & schema alignment:** Owner auth/TOTP bootstrap + recovery approach, and canonical reconciliation of Roadmap vs. Master Prompt table names before Phase 2.
-10. **Service tiers & budget:** Verified free-tier limits and pricing for xAI API, Supabase, Render, Vercel, Resend, and optional external monitoring (e.g., UptimeRobot).
+## 17. Architectural Guardrails
+
+- One owner account, one React dashboard, one FastAPI backend, one Supabase database.
+- One permitted discovery source initially.
+- Provider adapters behind interfaces; no vendor logic scattered through route handlers.
+- Typed schemas, consistent errors, auditable state transitions, and UTC timestamps internally.
+- Durable outbox/task primitives with idempotency, leases, retries, and dead-letter states.
+- Human approval is the safety boundary; model output never executes privileged actions.
+- Preserve working code; build and test one phase at a time.
+
+---
+
+## 18. Open Decisions Register
+
+Emmanuel must resolve these before the dependent phase can be accepted.
+
+1. **First-release categories:** choose 2–3 from Restaurants, Hotels, Hospitals/clinics, Schools, E-commerce, or approve alternatives.
+2. **First pilot city:** choose one Nigerian city/area to start (Lagos, Abuja, Enugu, or Port Harcourt).
+3. **Discovery source:** the single permitted first source, its terms/robots/rate limits, free-tier quotas, and whether manual entry is the initial source.
+4. **Owner login identity:** email vs username `Emmanuel Nwobodo`; implement display name/username support if required.
+5. **Public sender identity:** verified sending domain, exact `From` name/address, and whether a phone number may ever appear.
+6. **Qualification rubric:** scoring scale, weights, pass threshold, minimum evidence, and daily caps.
+7. **Service catalog:** exact deliverables, minimum project value, and excluded services/red flags.
+8. **Inbound reply mechanism:** supported Resend inbound route/forwarding workflow, ambiguous-reply triage, and retention/deletion policy.
+9. **Telegram setup:** numeric user ID(s), bot/webhook secret, approval expiry, and alert preferences.
+10. **Follow-up policy:** maximum attempts, intervals, timezone/quiet hours, durable scheduler choice, and whether opt-in auto-send will ever be enabled.
+11. **Expansion scope:** precise American geography and Europe/Austria timing (dormant until pilot evidence exists).
+12. **Budget:** current/expected xAI API, Supabase, Render, Vercel, and Resend costs; approval for any paid worker or API.
+13. **Production provisioning:** Supabase project, Render service, Vercel project, verified email domain, and monitoring.
