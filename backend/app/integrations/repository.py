@@ -120,6 +120,17 @@ class RelayRepository(Protocol):
         source_event_id: str | None,
         actor_id: str,
     ) -> bool: ...
+    def has_sent_outbound(self, lead_id: str) -> bool: ...
+    def list_followup_schedules(
+        self, *, lead_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]: ...
+    def create_followup_schedule(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]: ...
+    def cancel_followup_schedule(
+        self, schedule_id: str, *, reason: str, actor_id: str
+    ) -> dict[str, Any]: ...
+    def count_active_followups(self, lead_id: str) -> int: ...
     def cancel_followups_for_lead(self, *, lead_id: str, reason: str) -> int: ...
     def update_conversation(
         self,
@@ -990,6 +1001,107 @@ class SqliteDevRepository:
                 )
             self._conn.commit()
             return inserted
+
+    def has_sent_outbound(self, lead_id: str) -> bool:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT 1 FROM outbound_messages WHERE lead_id = ? "
+                "AND delivery_status IN ('sent', 'delivered') LIMIT 1",
+                (lead_id,),
+            ).fetchone()
+            return row is not None
+
+    def list_followup_schedules(
+        self, *, lead_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM follow_up_schedules WHERE lead_id = ? "
+                "ORDER BY due_at ASC LIMIT ?",
+                (lead_id, limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def create_followup_schedule(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]:
+        schedule_id = str(uuid.uuid4())
+        now = _utc_iso()
+        with self._lock:
+            try:
+                self._conn.execute(
+                    """
+                    INSERT INTO follow_up_schedules (
+                      id, lead_id, conversation_id, step_number, due_at, status,
+                      idempotency_key, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, 'approval_pending', ?, ?, ?)
+                    """,
+                    (
+                        schedule_id,
+                        data["lead_id"],
+                        data.get("conversation_id"),
+                        data["step_number"],
+                        data["due_at"],
+                        data["idempotency_key"],
+                        now,
+                        now,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ConflictError("A follow-up schedule already exists.") from exc
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="followup.scheduled",
+                entity_type="followup",
+                entity_id=schedule_id,
+                metadata={"lead_id": data["lead_id"], "step_number": data["step_number"]},
+            )
+            self._conn.commit()
+            created = self._conn.execute(
+                "SELECT * FROM follow_up_schedules WHERE id = ?", (schedule_id,)
+            ).fetchone()
+            return dict(created)
+
+    def cancel_followup_schedule(
+        self, schedule_id: str, *, reason: str, actor_id: str
+    ) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM follow_up_schedules WHERE id = ?", (schedule_id,)
+            ).fetchone()
+            if not row:
+                raise NotFoundError("Follow-up schedule not found.")
+            self._conn.execute(
+                """
+                UPDATE follow_up_schedules
+                SET status = 'cancelled', cancellation_reason = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (reason, _utc_iso(), schedule_id),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="followup.cancelled",
+                entity_type="followup",
+                entity_id=schedule_id,
+                metadata={"reason": reason},
+            )
+            self._conn.commit()
+            updated = self._conn.execute(
+                "SELECT * FROM follow_up_schedules WHERE id = ?", (schedule_id,)
+            ).fetchone()
+            return dict(updated)
+
+    def count_active_followups(self, lead_id: str) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COUNT(*) AS total FROM follow_up_schedules WHERE lead_id = ? "
+                "AND status IN ('scheduled', 'approval_pending', 'approved')",
+                (lead_id,),
+            ).fetchone()
+            return int(row["total"])
 
     def cancel_followups_for_lead(self, *, lead_id: str, reason: str) -> int:
         now = _utc_iso()
@@ -2244,6 +2356,94 @@ class SupabaseRestRepository:
             metadata={"reason": reason, "channel": channel},
         )
         return True
+
+    def has_sent_outbound(self, lead_id: str) -> bool:
+        return (
+            self._count(
+                "outbound_messages",
+                {
+                    "lead_id": f"eq.{lead_id}",
+                    "delivery_status": "in.(sent,delivered)",
+                },
+            )
+            > 0
+        )
+
+    def list_followup_schedules(
+        self, *, lead_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        return self._request(
+            "GET",
+            "follow_up_schedules",
+            params={
+                "select": "*",
+                "lead_id": f"eq.{lead_id}",
+                "order": "due_at.asc",
+                "limit": str(limit),
+            },
+        ).json()
+
+    def create_followup_schedule(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]:
+        try:
+            created = self._request(
+                "POST",
+                "follow_up_schedules",
+                json_body={
+                    "lead_id": data["lead_id"],
+                    "conversation_id": data.get("conversation_id"),
+                    "step_number": data["step_number"],
+                    "due_at": data["due_at"],
+                    "status": "approval_pending",
+                    "idempotency_key": data["idempotency_key"],
+                },
+            ).json()[0]
+        except ConflictError as exc:
+            raise ConflictError("A follow-up schedule already exists.") from exc
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="followup.scheduled",
+            entity_type="followup",
+            entity_id=created["id"],
+            metadata={"lead_id": data["lead_id"], "step_number": data["step_number"]},
+        )
+        return created
+
+    def cancel_followup_schedule(
+        self, schedule_id: str, *, reason: str, actor_id: str
+    ) -> dict[str, Any]:
+        updated = self._request(
+            "PATCH",
+            "follow_up_schedules",
+            params={"id": f"eq.{schedule_id}"},
+            json_body={
+                "status": "cancelled",
+                "cancellation_reason": reason,
+                "updated_at": _utc_iso(),
+            },
+        ).json()
+        if not updated:
+            raise NotFoundError("Follow-up schedule not found.")
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="followup.cancelled",
+            entity_type="followup",
+            entity_id=schedule_id,
+            metadata={"reason": reason},
+        )
+        return updated[0]
+
+    def count_active_followups(self, lead_id: str) -> int:
+        return self._count(
+            "follow_up_schedules",
+            {
+                "lead_id": f"eq.{lead_id}",
+                "status": "in.(scheduled,approval_pending,approved)",
+            },
+        )
 
     def cancel_followups_for_lead(self, *, lead_id: str, reason: str) -> int:
         updated = self._request(

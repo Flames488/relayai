@@ -10,6 +10,7 @@ from app.api.v1 import (
     conversations,
     discovery,
     drafts,
+    followups,
     health,
     leads,
     settings,
@@ -26,6 +27,7 @@ api_v1_router.include_router(telegram.router)
 api_v1_router.include_router(webhooks_resend.router)
 api_v1_router.include_router(conversations.router)
 api_v1_router.include_router(agents.router)
+api_v1_router.include_router(followups.router)
 api_v1_router.include_router(system.router)
 api_v1_router.include_router(leads.router)
 api_v1_router.include_router(drafts.router)

@@ -9,6 +9,12 @@ import {
   updateDraft,
 } from "../api/approvals";
 import { ApiError } from "../api/client";
+import {
+  cancelFollowup,
+  fetchFollowups,
+  FollowupStatus,
+  scheduleFollowup,
+} from "../api/followups";
 import { listResearch, ResearchRun, runResearch } from "../api/research";
 import {
   getLeadDetail,
@@ -45,6 +51,11 @@ export function LeadDetailPage() {
   const [researchError, setResearchError] = useState<string | null>(null);
   const [researchNotice, setResearchNotice] = useState<string | null>(null);
 
+  const [followupStatus, setFollowupStatus] = useState<FollowupStatus | null>(null);
+  const [followupBusy, setFollowupBusy] = useState(false);
+  const [followupError, setFollowupError] = useState<string | null>(null);
+  const [followupNotice, setFollowupNotice] = useState<string | null>(null);
+
   const loadDetail = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -79,6 +90,54 @@ export function LeadDetailPage() {
   useEffect(() => {
     void loadResearch();
   }, [loadResearch]);
+
+  const loadFollowups = useCallback(async () => {
+    try {
+      setFollowupStatus(await fetchFollowups(leadId));
+    } catch {
+      setFollowupStatus(null);
+    }
+  }, [leadId]);
+
+  useEffect(() => {
+    void loadFollowups();
+  }, [loadFollowups]);
+
+  async function handleScheduleFollowup() {
+    setFollowupBusy(true);
+    setFollowupError(null);
+    setFollowupNotice(null);
+    try {
+      const schedule = await scheduleFollowup(leadId);
+      setFollowupNotice(
+        `Follow-up step ${schedule.step_number} recorded for ${schedule.due_at}. It is approval-pending and is not sent automatically.`
+      );
+      await loadFollowups();
+    } catch (err) {
+      setFollowupError(
+        err instanceof ApiError ? err.message : "Could not schedule a follow-up."
+      );
+    } finally {
+      setFollowupBusy(false);
+    }
+  }
+
+  async function handleCancelFollowup(scheduleId: string) {
+    setFollowupBusy(true);
+    setFollowupError(null);
+    setFollowupNotice(null);
+    try {
+      await cancelFollowup(leadId, scheduleId);
+      setFollowupNotice("Follow-up cancelled.");
+      await loadFollowups();
+    } catch (err) {
+      setFollowupError(
+        err instanceof ApiError ? err.message : "Could not cancel the follow-up."
+      );
+    } finally {
+      setFollowupBusy(false);
+    }
+  }
 
   async function handleRunResearch() {
     setResearchBusy(true);
@@ -597,6 +656,81 @@ export function LeadDetailPage() {
               <div className="draft-snapshot">{message.body || "(Empty body)"}</div>
             </div>
           ))
+        )}
+      </article>
+
+      <article className="card stack">
+        <div className="page-head">
+          <div>
+            <h2>Follow-ups</h2>
+            <p className="muted">
+              Approval-gated and disabled by default until live reply, opt-out and bounce
+              verification is complete. Scheduling never sends a message.
+            </p>
+          </div>
+          {followupStatus && (
+            <span className="pill">{followupStatus.enabled ? "Enabled" : "Disabled"}</span>
+          )}
+        </div>
+
+        {followupError && (
+          <div className="alert-error" role="alert">
+            {followupError}
+          </div>
+        )}
+        {followupNotice && (
+          <div className="notice-success" role="status">
+            {followupNotice}
+          </div>
+        )}
+
+        {!followupStatus ? (
+          <p className="muted">Loading follow-up status...</p>
+        ) : !followupStatus.enabled ? (
+          <p className="muted">
+            Follow-up scheduling requires both <code>FOLLOWUPS_ENABLED=true</code> and{" "}
+            <code>FOLLOWUP_GATE_VERIFIED=true</code>. Any reply, opt-out or bounce cancels
+            pending follow-ups.
+          </p>
+        ) : (
+          <div className="hero-actions">
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={followupBusy}
+              onClick={() => void handleScheduleFollowup()}
+            >
+              {followupBusy ? "Scheduling..." : "Schedule follow-up"}
+            </button>
+            <span className="muted small">
+              Max {followupStatus.max_followups} · every {followupStatus.interval_days} day(s)
+            </span>
+          </div>
+        )}
+
+        {followupStatus && followupStatus.items.length > 0 && (
+          <div className="stack">
+            {followupStatus.items.map((schedule) => (
+              <div className="status-line" key={schedule.id}>
+                <span>
+                  Step {schedule.step_number} · {schedule.status}
+                </span>
+                <span className="muted small">
+                  Due {schedule.due_at}
+                  {["scheduled", "approval_pending", "approved"].includes(schedule.status) && (
+                    <button
+                      className="btn btn-ghost"
+                      type="button"
+                      disabled={followupBusy}
+                      onClick={() => void handleCancelFollowup(schedule.id)}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </article>
 

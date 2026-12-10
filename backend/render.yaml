@@ -66,3 +66,11 @@ services:
         value: Relay/0.3 (private business-development assistant)
       - key: DISCOVERY_MIN_INTERVAL_SECONDS
         value: "2"
+      - key: FOLLOWUPS_ENABLED
+        value: "false"
+      - key: FOLLOWUP_GATE_VERIFIED
+        value: "false"
+      - key: MAX_FOLLOWUPS_PER_LEAD
+        value: "2"
+      - key: FOLLOWUP_INTERVAL_DAYS
+        value: "3"

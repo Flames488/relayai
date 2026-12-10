@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     login_window_seconds: int = Field(default=300, ge=30, le=3600)
     login_lockout_seconds: int = Field(default=900, ge=60, le=86400)
     api_rate_limit_per_minute: int = Field(default=120, ge=10, le=10000)
+    followups_enabled: bool = False
+    followup_gate_verified: bool = False
+    max_followups_per_lead: int = Field(default=2, ge=1, le=10)
+    followup_interval_days: int = Field(default=3, ge=1, le=30)
 
     # Local dev durable fallback (ignored when Supabase is configured; blocked in production)
     dev_sqlite_path: str = "data/relay_dev.db"

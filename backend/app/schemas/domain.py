@@ -162,6 +162,27 @@ class SourcePerformanceResponse(BaseModel):
     items: list[SourcePerformanceOut]
 
 
+class FollowupScheduleOut(BaseModel):
+    id: str
+    lead_id: str
+    conversation_id: str | None
+    step_number: int
+    due_at: str
+    status: str
+    cancellation_reason: str | None
+    idempotency_key: str
+    created_at: str
+    updated_at: str
+
+
+class FollowupStatusResponse(BaseModel):
+    enabled: bool
+    gate_verified: bool
+    max_followups: int
+    interval_days: int
+    items: list[FollowupScheduleOut]
+
+
 class DashboardMetrics(BaseModel):
     leads_total: int
     leads_qualified: int

@@ -2,7 +2,7 @@
 
 **Status:** Phase 0 documentation finalized **2026-12-10**. Release lock remains **PARTIAL** until Emmanuel resolves the open decisions at the end of this document.
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **55 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
+**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **59 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
 
 ---
 
@@ -219,7 +219,7 @@ Reject, suppress, or route to manual review when:
 
 ## 12. Follow-Up Rules
 
-- **Deferred activation:** follow-up automation is **inactive** in the initial release and blocked until Phase 7 proves reliable reply, opt-out, and bounce detection.
+- **Deferred activation:** follow-up scheduling infrastructure exists but is **default-off**. It requires both `FOLLOWUPS_ENABLED=true` and `FOLLOWUP_GATE_VERIFIED=true`, has no sending worker, and schedules only `approval_pending` records. It remains blocked until Phase 7 proves reliable live reply, opt-out, and bounce detection.
 - **Eligibility:** follow-ups may be scheduled only after an approved initial message has actually been sent, subject to workspace settings.
 - **Immediate suppression:** any reply, decline, opt-out, bounce, or manual suppression immediately cancels/suppresses all pending follow-ups for that lead/conversation.
 - **Message quality:** follow-ups must be brief, respectful, and must not repeat the original wording verbatim.
