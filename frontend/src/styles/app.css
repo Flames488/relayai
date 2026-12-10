@@ -136,6 +136,34 @@ h2 {
   font: inherit;
 }
 
+.password-input {
+  position: relative;
+}
+
+.password-input input {
+  padding-right: 68px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.password-toggle:hover {
+  background: rgba(11, 59, 46, 0.08);
+}
+
 .dash-links {
   display: flex;
   align-items: center;

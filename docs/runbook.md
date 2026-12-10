@@ -25,6 +25,8 @@ cd backend
 .venv\Scripts\python.exe -m app.security.cli generate-recovery-codes
 ```
 
+**Restart the backend after changing `.env`.** `Settings` loads the owner hash at process startup; an already-running server keeps the old hash until restarted.
+
 Run the backend and tests:
 
 ```powershell
