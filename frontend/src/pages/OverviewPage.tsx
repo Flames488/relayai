@@ -4,9 +4,11 @@ import {
   DashboardMetrics,
   fetchHealth,
   fetchMetrics,
+  fetchSourcePerformance,
   fetchSystemReadiness,
   HealthStatus,
   OwnerSession,
+  SourcePerformance,
   SystemReadiness,
 } from "../api/auth";
 
@@ -16,6 +18,7 @@ export function OverviewPage() {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [readiness, setReadiness] = useState<SystemReadiness | null>(null);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const [sources, setSources] = useState<SourcePerformance[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -23,14 +26,16 @@ export function OverviewPage() {
     setLoading(true);
     setError(null);
     try {
-      const [h, r, m] = await Promise.all([
+      const [h, r, m, s] = await Promise.all([
         fetchHealth(),
         fetchSystemReadiness(),
         fetchMetrics(),
+        fetchSourcePerformance(),
       ]);
       setHealth(h);
       setReadiness(r);
       setMetrics(m);
+      setSources(s.items);
     } catch {
       setError("Could not reach the backend API. Retry if the backend is waking up.");
     } finally {
@@ -108,6 +113,50 @@ export function OverviewPage() {
             <strong>{metrics.followups_pending}</strong>
           </div>
         </div>
+      )}
+
+      {!loading && !error && (
+        <article className="card stack">
+          <div>
+            <p className="eyebrow">MEASURED SOURCE QUALITY</p>
+            <h2>Source performance</h2>
+            <p className="muted">
+              Real counts by discovery source. Use this to judge which source deserves more effort.
+            </p>
+          </div>
+          {sources.length === 0 ? (
+            <p className="muted">No leads have been stored yet.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Leads</th>
+                    <th>Qualified</th>
+                    <th>Sent</th>
+                    <th>Replies</th>
+                    <th>Replied</th>
+                    <th>Suppressed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sources.map((source) => (
+                    <tr key={source.source_name}>
+                      <td>{source.source_name || "unknown"}</td>
+                      <td>{source.leads}</td>
+                      <td>{source.qualified}</td>
+                      <td>{source.sent}</td>
+                      <td>{source.replies}</td>
+                      <td>{source.replied}</td>
+                      <td>{source.suppressed}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </article>
       )}
 
       {!loading && !error && health && readiness && (

@@ -9,7 +9,11 @@ from pydantic import BaseModel
 from app.core.config import Settings, get_settings
 from app.integrations.deps import get_repository
 from app.integrations.repository import RelayRepository
-from app.schemas.domain import DashboardMetrics
+from app.schemas.domain import (
+    DashboardMetrics,
+    SourcePerformanceOut,
+    SourcePerformanceResponse,
+)
 from app.security.dependencies import OwnerPrincipal, require_owner
 
 router = APIRouter(prefix="/system", tags=["system"])
@@ -24,6 +28,18 @@ class ReadinessResponse(BaseModel):
     timestamp: str
     integrations: dict[str, bool]
     render_notes: str
+
+
+@router.get("/source-performance", response_model=SourcePerformanceResponse)
+def source_performance(
+    _: Annotated[OwnerPrincipal, Depends(require_owner)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+) -> SourcePerformanceResponse:
+    """Real per-source lead/reply/outcome counts for measured iteration."""
+    rows = repo.get_source_performance()
+    return SourcePerformanceResponse(
+        items=[SourcePerformanceOut(**row) for row in rows]
+    )
 
 
 @router.get("/metrics", response_model=DashboardMetrics)

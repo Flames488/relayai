@@ -200,3 +200,11 @@ def test_full_approval_send_and_reply_workflow(tmp_path) -> None:
     assert metrics["messages_sent"] == 1
     assert metrics["replies_received"] == 1
     assert metrics["suppression_total"] == 1
+
+    performance = client.get("/api/v1/system/source-performance")
+    assert performance.status_code == 200
+    row = performance.json()["items"][0]
+    assert row["leads"] == 1
+    assert row["sent"] == 1
+    assert row["replies"] == 1
+    assert row["suppressed"] == 1

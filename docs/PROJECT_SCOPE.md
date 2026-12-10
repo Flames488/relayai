@@ -255,7 +255,7 @@ The private owner dashboard (React on Vercel) is backed **exclusively** by the F
 ### Implemented today
 
 - **Landing** (`/`) and **owner login** (`/login`, including optional TOTP entry).
-- **Overview** (`/app/overview`): real persisted counts (leads, qualified, approvals, sent, replies, suppression, pending follow-ups) plus `/health`, environment, storage backend, TOTP state and integration readiness.
+- **Overview** (`/app/overview`): real persisted counts (leads, qualified, approvals, sent, replies, suppression, pending follow-ups), per-source performance, `/health`, environment, storage backend, TOTP state and integration readiness.
 - **Leads** (`/app/leads`): real create, search, stage filter, manual entry and Overpass discovery.
 - **Lead detail** (`/app/leads/:leadId`): real stage, website status, contact email, notes, research, drafts, approvals, inbound replies and audit activity.
 - **Approvals** (`/app/approvals`): pending/approved queues, exact-version decision, delivery and send-once status.

@@ -140,6 +140,7 @@ class RelayRepository(Protocol):
     ) -> dict[str, Any]: ...
     def list_conversations(self, *, limit: int = 50) -> list[dict[str, Any]]: ...
     def get_metrics(self) -> dict[str, int]: ...
+    def get_source_performance(self) -> list[dict[str, Any]]: ...
     def list_agent_tasks(self, *, limit: int = 50) -> list[dict[str, Any]]: ...
     def agent_task_summary(self) -> dict[str, int]: ...
 
@@ -1106,6 +1107,38 @@ class SqliteDevRepository:
                     "WHERE status IN ('scheduled', 'approval_pending', 'approved')"
                 ),
             }
+
+    def get_source_performance(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT
+                  l.source_name,
+                  COUNT(*) AS leads,
+                  SUM(CASE WHEN l.stage IN
+                    ('qualified', 'draft_ready', 'approved', 'contacted', 'replied')
+                    THEN 1 ELSE 0 END) AS qualified,
+                  SUM(CASE WHEN l.stage = 'replied' THEN 1 ELSE 0 END) AS replied,
+                  SUM(CASE WHEN l.stage = 'suppressed' THEN 1 ELSE 0 END) AS suppressed,
+                  (SELECT COUNT(*) FROM outbound_messages o
+                   JOIN leads ls ON ls.id = o.lead_id
+                   WHERE ls.source_name = l.source_name
+                     AND o.delivery_status IN ('sent', 'delivered')) AS sent,
+                  (SELECT COUNT(*) FROM inbound_messages i
+                   JOIN leads lr ON lr.id = i.lead_id
+                   WHERE lr.source_name = l.source_name) AS replies
+                FROM leads l
+                GROUP BY l.source_name
+                ORDER BY leads DESC, l.source_name ASC
+                """
+            ).fetchall()
+            results: list[dict[str, Any]] = []
+            for row in rows:
+                item = dict(row)
+                item["sent"] = int(item.get("sent") or 0)
+                item["replies"] = int(item.get("replies") or 0)
+                results.append(item)
+            return results
 
     def list_agent_tasks(self, *, limit: int = 50) -> list[dict[str, Any]]:
         with self._lock:
@@ -2290,6 +2323,63 @@ class SupabaseRestRepository:
                 "follow_up_schedules", {"status": "in.(scheduled,approval_pending,approved)"}
             ),
         }
+
+    def get_source_performance(self) -> list[dict[str, Any]]:
+        leads = self._request(
+            "GET",
+            "leads",
+            params={"select": "id,source_name,stage", "limit": "1000"},
+        ).json()
+        outbound = self._request(
+            "GET",
+            "outbound_messages",
+            params={
+                "select": "lead_id,delivery_status",
+                "delivery_status": "in.(sent,delivered)",
+                "limit": "1000",
+            },
+        ).json()
+        inbound = self._request(
+            "GET",
+            "inbound_messages",
+            params={"select": "lead_id", "limit": "1000"},
+        ).json()
+
+        lead_sources = {row["id"]: row.get("source_name", "") for row in leads}
+        buckets: dict[str, dict[str, Any]] = {}
+        qualified_stages = {"qualified", "draft_ready", "approved", "contacted", "replied"}
+        for lead in leads:
+            source = lead.get("source_name", "") or "unknown"
+            bucket = buckets.setdefault(
+                source,
+                {
+                    "source_name": source,
+                    "leads": 0,
+                    "qualified": 0,
+                    "replied": 0,
+                    "suppressed": 0,
+                    "sent": 0,
+                    "replies": 0,
+                },
+            )
+            bucket["leads"] += 1
+            if lead.get("stage") in qualified_stages:
+                bucket["qualified"] += 1
+            if lead.get("stage") == "replied":
+                bucket["replied"] += 1
+            if lead.get("stage") == "suppressed":
+                bucket["suppressed"] += 1
+
+        for row in outbound:
+            source = lead_sources.get(row.get("lead_id"))
+            if source in buckets:
+                buckets[source]["sent"] += 1
+        for row in inbound:
+            source = lead_sources.get(row.get("lead_id"))
+            if source in buckets:
+                buckets[source]["replies"] += 1
+
+        return sorted(buckets.values(), key=lambda item: (-item["leads"], item["source_name"]))
 
     def list_agent_tasks(self, *, limit: int = 50) -> list[dict[str, Any]]:
         return self._request(

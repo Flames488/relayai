@@ -87,3 +87,17 @@ export interface DashboardMetrics {
 export function fetchMetrics(): Promise<DashboardMetrics> {
   return apiRequest<DashboardMetrics>("/api/v1/system/metrics");
 }
+
+export interface SourcePerformance {
+  source_name: string;
+  leads: number;
+  qualified: number;
+  replied: number;
+  suppressed: number;
+  sent: number;
+  replies: number;
+}
+
+export function fetchSourcePerformance(): Promise<{ items: SourcePerformance[] }> {
+  return apiRequest<{ items: SourcePerformance[] }>("/api/v1/system/source-performance");
+}

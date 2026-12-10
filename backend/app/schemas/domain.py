@@ -148,6 +148,20 @@ class ApprovalOut(BaseModel):
     telegram_notified: bool = False
 
 
+class SourcePerformanceOut(BaseModel):
+    source_name: str
+    leads: int
+    qualified: int
+    replied: int
+    suppressed: int
+    sent: int
+    replies: int
+
+
+class SourcePerformanceResponse(BaseModel):
+    items: list[SourcePerformanceOut]
+
+
 class DashboardMetrics(BaseModel):
     leads_total: int
     leads_qualified: int

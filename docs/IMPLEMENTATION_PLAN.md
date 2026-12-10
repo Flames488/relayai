@@ -22,7 +22,7 @@ This document tracks what is actually implemented. It does not claim an integrat
 | 7 | Email sending & replies | **PARTIAL** | Resend send, idempotency, daily cap, outbound records and delivery UI. Inbound webhook (Svix), idempotent ingestion, lead matching, intent classification, suppression and follow-up cancellation implemented with tests. Live Resend domain/webhook configuration still required. |
 | 8 | Dashboard & PWA | **PARTIAL** | Overview with real metrics, leads, detail, approvals, conversations with AI analysis, agents/tasks queue status, activity, settings; brand palette; manifest/icons/shell-only SW. Remaining: mobile/accessibility audit and live provider testing. |
 | 9 | Test, secure, launch pilot | **PARTIAL** | Security headers, API throttling, full mocked E2E workflow, and `docs/SECURITY_AUDIT.md` complete. Live pilot blocked on Supabase/RLS, provider credentials, TOTP and real reply/bounce verification. |
-| 10 | Improve from measured results | **NOT STARTED** | No pilot data; follow-up automation blocked |
+| 10 | Improve from measured results | **PARTIAL** | Real per-source performance reporting (leads, qualified, sent, replies, suppressed) implemented. Follow-up automation remains blocked until the live reply/opt-out/bounce gate passes; no pilot data yet. |
 
 ---
 
@@ -117,8 +117,9 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 
 ### Phase 9–10
 - Phase 9 code hardening and the mocked end-to-end workflow are implemented; see `docs/SECURITY_AUDIT.md` for the pilot gate.
+- Phase 10 source-quality reporting is implemented: `GET /api/v1/system/source-performance` and an Overview table show real leads, qualified, sent, replies and suppression by source.
 - Remaining: provision Supabase and verify RLS, configure live providers, enable TOTP, run a real approved send/reply/bounce, run dependency audits and a backup/restore drill, then launch a strictly capped pilot.
-- Phase 10 follow-up automation remains blocked until the live reply/opt-out/bounce gate passes.
+- Phase 10 follow-up automation remains blocked until the live reply/opt-out/bounce gate passes; no per-source improvement decisions should be made without pilot data.
 
 ---
 

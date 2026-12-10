@@ -144,7 +144,7 @@ Remaining: replace demo icons with final brand exports; test install flow on Chr
 | Area | Current state |
 |---|---|
 | Landing copy | Static marketing copy; no fake metrics presented as live |
-| Overview | Real `/health`, environment, storage backend, TOTP state and integration-readiness booleans |
+| Overview | Real metrics, per-source performance, `/health`, environment, storage backend, TOTP state and integration-readiness booleans |
 | Leads | Real database records; no sample businesses seeded |
 | Discovery | Real Overpass request; results persisted; duplicates skipped; source URL stored |
 | Research | Real xAI call when configured; otherwise honest 503 with no saved result |
