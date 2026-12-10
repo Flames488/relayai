@@ -229,7 +229,8 @@ h2 {
 }
 
 @media (max-width: 700px) {
-  .toolbar-row {
+  .toolbar-row,
+  .conversation-layout {
     grid-template-columns: 1fr;
   }
 }
@@ -322,6 +323,52 @@ h2 {
   border-radius: 8px;
   background: #fffdf8;
   font-size: 0.92rem;
+}
+
+.conversation-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.4fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.conversation-item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf8;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.conversation-item.active,
+.conversation-item:hover {
+  border-color: var(--accent);
+  background: rgba(11, 59, 46, 0.06);
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.metric-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf8;
+  padding: 14px;
+}
+
+.metric-card strong {
+  display: block;
+  font-size: 1.6rem;
+  color: var(--accent);
 }
 
 .checkbox-grid {

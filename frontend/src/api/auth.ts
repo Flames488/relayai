@@ -71,3 +71,19 @@ export async function logoutOwner(): Promise<void> {
 export function fetchSystemReadiness(): Promise<SystemReadiness> {
   return apiRequest<SystemReadiness>("/api/v1/system/readiness");
 }
+
+export interface DashboardMetrics {
+  leads_total: number;
+  leads_qualified: number;
+  leads_suppressed: number;
+  approvals_pending: number;
+  approvals_ready: number;
+  messages_sent: number;
+  replies_received: number;
+  suppression_total: number;
+  followups_pending: number;
+}
+
+export function fetchMetrics(): Promise<DashboardMetrics> {
+  return apiRequest<DashboardMetrics>("/api/v1/system/metrics");
+}

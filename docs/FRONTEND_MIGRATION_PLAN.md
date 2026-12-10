@@ -89,7 +89,7 @@ The legacy purple `r.` mark and navy demo theme are **not** used in React. PWA i
 | `/app/approvals` | Pending/approved/drafts, approve, reject, send | Implemented with real API |
 | `/app/activity` | Persisted audit log | Implemented with real API |
 | `/app/settings` | Target scope, categories, caps, readiness | Implemented with real API |
-| `/app/conversations` | Inbound/outbound threads | **Not implemented** (no inbound backend yet) |
+| `/app/conversations` | Real inbound threads, status and intent | Implemented with real API |
 | `/app/agents` | Agent/task status | **Not implemented** (no orchestrator state yet) |
 
 No navigation item points to an unimplemented screen.
@@ -153,7 +153,7 @@ Remaining: replace demo icons with final brand exports; test install flow on Chr
 | Email | Real Resend call when configured; idempotent outbound record; failure recorded |
 | Activity | Real persisted audit events |
 | Settings | Real `app_settings` values and caps |
-| Conversations | Not present; no simulated thread |
+| Conversations | Real conversations and inbound messages from the signed Resend webhook; empty state when none exist |
 | Agents | Not present; no fake “running” indicators |
 
 No demo labels, sample leads, fake analytics or non-functional controls were carried into React.
@@ -162,8 +162,7 @@ No demo labels, sample leads, fake analytics or non-functional controls were car
 
 ## 9. Screen-by-Screen Remaining Plan
 
-1. **Conversations** — build only after inbound reply ingestion exists. Show real messages, intent, summary, suggested reply, suppression and takeover.
-2. **Agents/Tasks** — build when the orchestrator/worker state is real. Show enabled/paused state, last run, errors and execution history.
+1. **Agents/Tasks** — build when the orchestrator/worker state is real. Show enabled/paused state, last run, errors and execution history.
 3. **Approval editing from queue** — currently edit happens on lead detail; add inline editing with an explicit “new version invalidates approval” warning.
 4. **Settings** — add automation toggles only when the corresponding backend behaviour exists.
 5. **Accessibility/mobile** — keyboard focus states, touch targets, table overflow, and screen-reader labels.

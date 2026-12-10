@@ -242,6 +242,7 @@ export function LeadDetailPage() {
   const drafts = detail.drafts as unknown as Draft[];
   const approvals = detail.approvals as unknown as Approval[];
   const latestResearch = research[0];
+  const inboundMessages = detail.inbound_messages;
 
   return (
     <section className="stack">
@@ -565,6 +566,37 @@ export function LeadDetailPage() {
               </div>
             ))}
           </div>
+        )}
+      </article>
+
+      <article className="card stack">
+        <div className="page-head">
+          <div>
+            <h2>Replies</h2>
+            <p className="muted">
+              Inbound replies are verified through the Resend webhook. Any reply stops pending
+              follow-ups; opt-outs and bounces are suppressed.
+            </p>
+          </div>
+          {detail.conversation && <span className="pill">{detail.conversation.status}</span>}
+        </div>
+        {inboundMessages.length === 0 ? (
+          <p className="muted">No inbound replies recorded for this lead.</p>
+        ) : (
+          inboundMessages.map((message) => (
+            <div className="approval-card" key={message.id}>
+              <div className="page-head">
+                <div>
+                  <h3>{message.subject || "(No subject)"}</h3>
+                  <p className="muted small">
+                    From: {message.sender} · {message.received_at}
+                  </p>
+                </div>
+                <span className="pill">{message.intent ?? "unclear"}</span>
+              </div>
+              <div className="draft-snapshot">{message.body || "(Empty body)"}</div>
+            </div>
+          ))
         )}
       </article>
 

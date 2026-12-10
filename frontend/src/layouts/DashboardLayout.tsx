@@ -30,6 +30,12 @@ export function DashboardLayout() {
           >
             Approvals
           </NavLink>
+          <NavLink
+            to="/app/conversations"
+            className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}
+          >
+            Conversations
+          </NavLink>
           <NavLink to="/app/activity" className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}>
             Activity
           </NavLink>

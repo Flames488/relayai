@@ -3,6 +3,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { ActivityPage } from "./pages/ActivityPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { ConversationsPage } from "./pages/ConversationsPage";
 import { LandingPage } from "./pages/LandingPage";
 import { LeadDetailPage } from "./pages/LeadDetailPage";
 import { LeadsPage } from "./pages/LeadsPage";
@@ -23,6 +24,7 @@ export function App() {
             <Route path="leads" element={<LeadsPage />} />
             <Route path="leads/:leadId" element={<LeadDetailPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
+            <Route path="conversations" element={<ConversationsPage />} />
             <Route path="activity" element={<ActivityPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

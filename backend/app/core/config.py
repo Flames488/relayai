@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     xai_base_url: str = "https://api.x.ai/v1"
     resend_api_key: str = ""
     resend_from_email: str = ""
+    resend_webhook_secret: str = ""
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
     telegram_allowed_user_ids: str = ""

@@ -52,11 +52,30 @@ export interface AuditLogItem {
   created_at: string;
 }
 
+export interface InboundMessage {
+  id: string;
+  sender: string;
+  recipient: string;
+  subject: string;
+  body: string;
+  intent: string | null;
+  classification_confidence: number | null;
+  received_at: string;
+  created_at: string;
+}
+
 export interface LeadDetailResponse {
   lead: Lead;
   drafts: Array<Record<string, unknown>>;
   approvals: Array<Record<string, unknown>>;
   activity: AuditLogItem[];
+  conversation: {
+    id: string;
+    status: string;
+    last_intent: string | null;
+    last_message_at: string | null;
+  } | null;
+  inbound_messages: InboundMessage[];
 }
 
 export interface LeadCreateInput {

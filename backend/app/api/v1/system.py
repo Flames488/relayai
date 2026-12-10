@@ -7,6 +7,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+from app.integrations.deps import get_repository
+from app.integrations.repository import RelayRepository
+from app.schemas.domain import DashboardMetrics
 from app.security.dependencies import OwnerPrincipal, require_owner
 
 router = APIRouter(prefix="/system", tags=["system"])
@@ -21,6 +24,15 @@ class ReadinessResponse(BaseModel):
     timestamp: str
     integrations: dict[str, bool]
     render_notes: str
+
+
+@router.get("/metrics", response_model=DashboardMetrics)
+def dashboard_metrics(
+    _: Annotated[OwnerPrincipal, Depends(require_owner)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+) -> DashboardMetrics:
+    """Real persisted counts for the owner dashboard."""
+    return DashboardMetrics(**repo.get_metrics())
 
 
 @router.get("/readiness", response_model=ReadinessResponse)

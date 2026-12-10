@@ -8,6 +8,8 @@ from app.integrations.deps import get_ai_client, get_repository
 from app.integrations.repository import RelayRepository
 from app.integrations.xai_client import AIResponseError, AIUnavailableError, XAIClient
 from app.schemas.domain import (
+    ConversationOut,
+    InboundMessageOut,
     LeadCreate,
     LeadDetailResponse,
     LeadListResponse,
@@ -66,11 +68,15 @@ def get_lead_detail(
     drafts = repo.list_drafts(lead_id=lead_id, limit=25)
     approvals = repo.list_approvals(lead_id=lead_id, limit=25)
     activity = repo.list_audit_logs(entity_type="lead", entity_id=lead_id, limit=25)
+    conversation = repo.get_conversation(lead_id)
+    inbound = repo.list_inbound_messages(lead_id=lead_id, limit=25)
     return LeadDetailResponse(
         lead=LeadOut(**lead),
         drafts=drafts,
         approvals=approvals,
         activity=activity,
+        conversation=ConversationOut(**conversation) if conversation else None,
+        inbound_messages=[InboundMessageOut(**item) for item in inbound],
     )
 
 

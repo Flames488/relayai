@@ -101,6 +101,38 @@ class RelayRepository(Protocol):
     def create_research_run(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]: ...
     def list_research_runs(self, *, lead_id: str, limit: int = 20) -> list[dict[str, Any]]: ...
 
+    def find_lead_by_email(self, email: str) -> dict[str, Any] | None: ...
+    def get_or_create_conversation(self, *, lead_id: str, channel: str = "email") -> dict[str, Any]: ...
+    def get_conversation(self, lead_id: str) -> dict[str, Any] | None: ...
+    def record_inbound_message(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]: ...
+    def list_inbound_messages(
+        self, *, lead_id: str, limit: int = 50
+    ) -> list[dict[str, Any]]: ...
+    def add_suppression(
+        self,
+        *,
+        channel: str,
+        identifier: str,
+        reason: str,
+        lead_id: str | None,
+        source_event_id: str | None,
+        actor_id: str,
+    ) -> bool: ...
+    def cancel_followups_for_lead(self, *, lead_id: str, reason: str) -> int: ...
+    def update_conversation(
+        self,
+        *,
+        conversation_id: str,
+        status: str,
+        last_intent: str | None,
+        last_message_at: str | None,
+        actor_id: str,
+    ) -> dict[str, Any]: ...
+    def list_conversations(self, *, limit: int = 50) -> list[dict[str, Any]]: ...
+    def get_metrics(self) -> dict[str, int]: ...
+
     def get_approval(self, approval_id: str) -> dict[str, Any]: ...
     def consume_approval(self, approval_id: str, *, actor_id: str) -> dict[str, Any]: ...
     def mark_draft_sent(self, draft_id: str, *, actor_id: str) -> dict[str, Any]: ...
@@ -312,6 +344,50 @@ class SqliteDevRepository:
                   created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS conversations (
+                  id TEXT PRIMARY KEY,
+                  lead_id TEXT NOT NULL UNIQUE REFERENCES leads(id) ON DELETE CASCADE,
+                  channel TEXT NOT NULL DEFAULT 'email',
+                  status TEXT NOT NULL DEFAULT 'open',
+                  last_intent TEXT,
+                  ai_summary TEXT NOT NULL DEFAULT '',
+                  suggested_reply TEXT NOT NULL DEFAULT '',
+                  human_takeover INTEGER NOT NULL DEFAULT 0,
+                  last_message_at TEXT,
+                  created_at TEXT NOT NULL,
+                  updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS inbound_messages (
+                  id TEXT PRIMARY KEY,
+                  lead_id TEXT REFERENCES leads(id) ON DELETE SET NULL,
+                  conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+                  channel TEXT NOT NULL DEFAULT 'email',
+                  sender TEXT NOT NULL,
+                  recipient TEXT NOT NULL DEFAULT '',
+                  subject TEXT NOT NULL DEFAULT '',
+                  body TEXT NOT NULL DEFAULT '',
+                  provider_event_id TEXT NOT NULL UNIQUE,
+                  intent TEXT,
+                  classification_confidence REAL,
+                  raw_payload TEXT NOT NULL DEFAULT '{}',
+                  received_at TEXT NOT NULL,
+                  created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS follow_up_schedules (
+                  id TEXT PRIMARY KEY,
+                  lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+                  conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
+                  step_number INTEGER NOT NULL DEFAULT 1,
+                  due_at TEXT NOT NULL,
+                  status TEXT NOT NULL DEFAULT 'scheduled',
+                  cancellation_reason TEXT,
+                  idempotency_key TEXT NOT NULL UNIQUE,
+                  created_at TEXT NOT NULL,
+                  updated_at TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS suppression_list (
                   id TEXT PRIMARY KEY,
                   lead_id TEXT REFERENCES leads(id) ON DELETE SET NULL,
@@ -380,6 +456,12 @@ class SqliteDevRepository:
             d[key] = json.loads(d.get(key) or "{}")
         for key in ("verified_facts", "hypotheses"):
             d[key] = json.loads(d.get(key) or "[]")
+        return d
+
+    @staticmethod
+    def _row_to_inbound(row: sqlite3.Row) -> dict[str, Any]:
+        d = dict(row)
+        d["raw_payload"] = json.loads(d.get("raw_payload") or "{}")
         return d
 
     def _find_duplicate_lead(
@@ -742,6 +824,242 @@ class SqliteDevRepository:
                 "SELECT * FROM message_drafts WHERE id = ?", (draft_id,)
             ).fetchone()
             return dict(row)
+
+    def find_lead_by_email(self, email: str) -> dict[str, Any] | None:
+        normalized = email.strip().lower()
+        if not normalized:
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM leads WHERE lower(contact_email) = ? ORDER BY created_at DESC LIMIT 1",
+                (normalized,),
+            ).fetchone()
+            return self._row_to_lead(row) if row else None
+
+    def get_or_create_conversation(self, *, lead_id: str, channel: str = "email") -> dict[str, Any]:
+        now = _utc_iso()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM conversations WHERE lead_id = ?", (lead_id,)
+            ).fetchone()
+            if row:
+                return dict(row)
+            conversation_id = str(uuid.uuid4())
+            self._conn.execute(
+                """
+                INSERT INTO conversations (
+                  id, lead_id, channel, status, created_at, updated_at
+                ) VALUES (?, ?, ?, 'open', ?, ?)
+                """,
+                (conversation_id, lead_id, channel, now, now),
+            )
+            self._conn.commit()
+            created = self._conn.execute(
+                "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
+            ).fetchone()
+            return dict(created)
+
+    def get_conversation(self, lead_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM conversations WHERE lead_id = ?", (lead_id,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def record_inbound_message(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]:
+        now = _utc_iso()
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT * FROM inbound_messages WHERE provider_event_id = ?",
+                (data["provider_event_id"],),
+            ).fetchone()
+            if existing:
+                return {"message": self._row_to_inbound(existing), "created": False}
+
+            message_id = str(uuid.uuid4())
+            try:
+                self._conn.execute(
+                    """
+                    INSERT INTO inbound_messages (
+                      id, lead_id, conversation_id, channel, sender, recipient, subject,
+                      body, provider_event_id, intent, classification_confidence,
+                      raw_payload, received_at, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        message_id,
+                        data.get("lead_id"),
+                        data.get("conversation_id"),
+                        data.get("channel", "email"),
+                        data["sender"],
+                        data.get("recipient", ""),
+                        data.get("subject", ""),
+                        data.get("body", ""),
+                        data["provider_event_id"],
+                        data.get("intent"),
+                        data.get("classification_confidence"),
+                        json.dumps(data.get("raw_payload", {})),
+                        data.get("received_at") or now,
+                        now,
+                    ),
+                )
+            except sqlite3.IntegrityError:
+                existing = self._conn.execute(
+                    "SELECT * FROM inbound_messages WHERE provider_event_id = ?",
+                    (data["provider_event_id"],),
+                ).fetchone()
+                if existing:
+                    return {"message": self._row_to_inbound(existing), "created": False}
+                raise
+            self._insert_audit_unlocked(
+                actor_type="webhook",
+                actor_id=actor_id,
+                action="inbound.received",
+                entity_type="inbound_message",
+                entity_id=message_id,
+                metadata={
+                    "provider_event_id": data["provider_event_id"],
+                    "intent": data.get("intent"),
+                },
+            )
+            self._conn.commit()
+            created = self._conn.execute(
+                "SELECT * FROM inbound_messages WHERE id = ?", (message_id,)
+            ).fetchone()
+            return {"message": self._row_to_inbound(created), "created": True}
+
+    def list_inbound_messages(self, *, lead_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM inbound_messages WHERE lead_id = ? "
+                "ORDER BY received_at DESC LIMIT ?",
+                (lead_id, limit),
+            ).fetchall()
+            return [self._row_to_inbound(row) for row in rows]
+
+    def add_suppression(
+        self,
+        *,
+        channel: str,
+        identifier: str,
+        reason: str,
+        lead_id: str | None,
+        source_event_id: str | None,
+        actor_id: str,
+    ) -> bool:
+        normalized = identifier.strip().lower()
+        with self._lock:
+            cursor = self._conn.execute(
+                """
+                INSERT OR IGNORE INTO suppression_list (
+                  id, lead_id, channel, identifier, reason, source_event_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (str(uuid.uuid4()), lead_id, channel, normalized, reason, source_event_id, _utc_iso()),
+            )
+            inserted = cursor.rowcount > 0
+            if inserted:
+                self._insert_audit_unlocked(
+                    actor_type="webhook",
+                    actor_id=actor_id,
+                    action="lead.suppressed",
+                    entity_type="lead",
+                    entity_id=lead_id or normalized,
+                    metadata={"reason": reason, "channel": channel},
+                )
+            self._conn.commit()
+            return inserted
+
+    def cancel_followups_for_lead(self, *, lead_id: str, reason: str) -> int:
+        now = _utc_iso()
+        with self._lock:
+            cursor = self._conn.execute(
+                """
+                UPDATE follow_up_schedules
+                SET status = 'cancelled', cancellation_reason = ?, updated_at = ?
+                WHERE lead_id = ?
+                  AND status IN ('scheduled', 'approval_pending', 'approved')
+                """,
+                (reason, now, lead_id),
+            )
+            count = cursor.rowcount
+            self._conn.commit()
+            return int(count)
+
+    def update_conversation(
+        self,
+        *,
+        conversation_id: str,
+        status: str,
+        last_intent: str | None,
+        last_message_at: str | None,
+        actor_id: str,
+    ) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
+            ).fetchone()
+            if not row:
+                raise NotFoundError("Conversation not found.")
+            self._conn.execute(
+                """
+                UPDATE conversations
+                SET status = ?, last_intent = ?, last_message_at = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (status, last_intent, last_message_at, _utc_iso(), conversation_id),
+            )
+            self._conn.commit()
+            updated = self._conn.execute(
+                "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
+            ).fetchone()
+            return dict(updated)
+
+    def list_conversations(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT c.*, l.business_name, l.category, l.location,
+                  (SELECT COUNT(*) FROM inbound_messages i
+                   WHERE i.conversation_id = c.id) AS inbound_count
+                FROM conversations c
+                JOIN leads l ON l.id = c.lead_id
+                ORDER BY c.updated_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def get_metrics(self) -> dict[str, int]:
+        with self._lock:
+            def count(sql: str, params: tuple[Any, ...] = ()) -> int:
+                row = self._conn.execute(sql, params).fetchone()
+                return int(row[0])
+
+            return {
+                "leads_total": count("SELECT COUNT(*) FROM leads"),
+                "leads_qualified": count("SELECT COUNT(*) FROM leads WHERE stage = 'qualified'"),
+                "leads_suppressed": count("SELECT COUNT(*) FROM leads WHERE stage = 'suppressed'"),
+                "approvals_pending": count(
+                    "SELECT COUNT(*) FROM approvals WHERE status = 'pending'"
+                ),
+                "approvals_ready": count(
+                    "SELECT COUNT(*) FROM approvals WHERE status = 'approved'"
+                ),
+                "messages_sent": count(
+                    "SELECT COUNT(*) FROM outbound_messages "
+                    "WHERE delivery_status IN ('sent', 'delivered')"
+                ),
+                "replies_received": count("SELECT COUNT(*) FROM inbound_messages"),
+                "suppression_total": count("SELECT COUNT(*) FROM suppression_list"),
+                "followups_pending": count(
+                    "SELECT COUNT(*) FROM follow_up_schedules "
+                    "WHERE status IN ('scheduled', 'approval_pending', 'approved')"
+                ),
+            }
 
     def get_approval(self, approval_id: str) -> dict[str, Any]:
         with self._lock:
@@ -1383,6 +1701,20 @@ class SupabaseRestRepository:
             raise RepositoryError(f"Supabase error ({resp.status_code}): {resp.text[:300]}")
         return resp
 
+    def _count(self, table: str, params: dict[str, str] | None = None) -> int:
+        query = {"select": "id", "limit": "1"}
+        if params:
+            query.update(params)
+        response = self._request(
+            "GET", table, params=query, extra_headers={"Prefer": "count=exact"}
+        )
+        content_range = response.headers.get("content-range", "")
+        if "/" in content_range:
+            suffix = content_range.split("/")[-1]
+            if suffix.isdigit():
+                return int(suffix)
+        return len(response.json())
+
     def _find_duplicate_lead(
         self, fields: dict[str, Any], *, exclude_lead_id: str | None = None
     ) -> tuple[str, str] | None:
@@ -1623,6 +1955,240 @@ class SupabaseRestRepository:
         if not rows:
             raise NotFoundError("Approval record not found.")
         return rows[0]
+
+    def find_lead_by_email(self, email: str) -> dict[str, Any] | None:
+        normalized = email.strip().lower()
+        if not normalized:
+            return None
+        rows = self._request(
+            "GET",
+            "leads",
+            params={
+                "select": "*",
+                "contact_email": f"ilike.{normalized}",
+                "order": "created_at.desc",
+                "limit": "1",
+            },
+        ).json()
+        return rows[0] if rows else None
+
+    def get_or_create_conversation(self, *, lead_id: str, channel: str = "email") -> dict[str, Any]:
+        existing = self.get_conversation(lead_id)
+        if existing:
+            return existing
+        try:
+            return self._request(
+                "POST",
+                "conversations",
+                json_body={"lead_id": lead_id, "channel": channel, "status": "open"},
+            ).json()[0]
+        except ConflictError:
+            existing = self.get_conversation(lead_id)
+            if existing:
+                return existing
+            raise
+
+    def get_conversation(self, lead_id: str) -> dict[str, Any] | None:
+        rows = self._request(
+            "GET", "conversations", params={"lead_id": f"eq.{lead_id}", "limit": "1"}
+        ).json()
+        return rows[0] if rows else None
+
+    def record_inbound_message(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]:
+        existing = self._request(
+            "GET",
+            "inbound_messages",
+            params={"provider_event_id": f"eq.{data['provider_event_id']}", "limit": "1"},
+        ).json()
+        if existing:
+            return {"message": existing[0], "created": False}
+
+        try:
+            created = self._request(
+                "POST",
+                "inbound_messages",
+                json_body={
+                    "lead_id": data.get("lead_id"),
+                    "conversation_id": data.get("conversation_id"),
+                    "channel": data.get("channel", "email"),
+                    "sender": data["sender"],
+                    "recipient": data.get("recipient", ""),
+                    "subject": data.get("subject", ""),
+                    "body": data.get("body", ""),
+                    "provider_event_id": data["provider_event_id"],
+                    "intent": data.get("intent"),
+                    "classification_confidence": data.get("classification_confidence"),
+                    "raw_payload": data.get("raw_payload", {}),
+                    "received_at": data.get("received_at"),
+                },
+            ).json()[0]
+        except ConflictError:
+            existing = self._request(
+                "GET",
+                "inbound_messages",
+                params={"provider_event_id": f"eq.{data['provider_event_id']}", "limit": "1"},
+            ).json()
+            if existing:
+                return {"message": existing[0], "created": False}
+            raise
+
+        self.write_audit_log(
+            actor_type="webhook",
+            actor_id=actor_id,
+            action="inbound.received",
+            entity_type="inbound_message",
+            entity_id=created["id"],
+            metadata={
+                "provider_event_id": data["provider_event_id"],
+                "intent": data.get("intent"),
+            },
+        )
+        return {"message": created, "created": True}
+
+    def list_inbound_messages(self, *, lead_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        return self._request(
+            "GET",
+            "inbound_messages",
+            params={
+                "select": "*",
+                "lead_id": f"eq.{lead_id}",
+                "order": "received_at.desc",
+                "limit": str(limit),
+            },
+        ).json()
+
+    def add_suppression(
+        self,
+        *,
+        channel: str,
+        identifier: str,
+        reason: str,
+        lead_id: str | None,
+        source_event_id: str | None,
+        actor_id: str,
+    ) -> bool:
+        normalized = identifier.strip().lower()
+        existing = self._request(
+            "GET",
+            "suppression_list",
+            params={
+                "channel": f"eq.{channel}",
+                "identifier": f"eq.{normalized}",
+                "limit": "1",
+            },
+        ).json()
+        if existing:
+            return False
+        try:
+            self._request(
+                "POST",
+                "suppression_list",
+                json_body={
+                    "lead_id": lead_id,
+                    "channel": channel,
+                    "identifier": normalized,
+                    "reason": reason,
+                    "source_event_id": source_event_id,
+                },
+            )
+        except ConflictError:
+            return False
+        self.write_audit_log(
+            actor_type="webhook",
+            actor_id=actor_id,
+            action="lead.suppressed",
+            entity_type="lead",
+            entity_id=lead_id or normalized,
+            metadata={"reason": reason, "channel": channel},
+        )
+        return True
+
+    def cancel_followups_for_lead(self, *, lead_id: str, reason: str) -> int:
+        updated = self._request(
+            "PATCH",
+            "follow_up_schedules",
+            params={
+                "lead_id": f"eq.{lead_id}",
+                "status": "in.(scheduled,approval_pending,approved)",
+            },
+            json_body={
+                "status": "cancelled",
+                "cancellation_reason": reason,
+                "updated_at": _utc_iso(),
+            },
+        ).json()
+        return len(updated)
+
+    def update_conversation(
+        self,
+        *,
+        conversation_id: str,
+        status: str,
+        last_intent: str | None,
+        last_message_at: str | None,
+        actor_id: str,
+    ) -> dict[str, Any]:
+        updated = self._request(
+            "PATCH",
+            "conversations",
+            params={"id": f"eq.{conversation_id}"},
+            json_body={
+                "status": status,
+                "last_intent": last_intent,
+                "last_message_at": last_message_at,
+                "updated_at": _utc_iso(),
+            },
+        ).json()
+        if not updated:
+            raise NotFoundError("Conversation not found.")
+        return updated[0]
+
+    def list_conversations(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        rows = self._request(
+            "GET",
+            "conversations",
+            params={
+                "select": "*,leads(business_name,category,location),inbound_messages(count)",
+                "order": "updated_at.desc",
+                "limit": str(limit),
+            },
+        ).json()
+        results: list[dict[str, Any]] = []
+        for row in rows:
+            lead = row.pop("leads", None) or {}
+            inbound = row.pop("inbound_messages", None) or []
+            count = 0
+            if isinstance(inbound, list) and inbound and isinstance(inbound[0], dict):
+                count = int(inbound[0].get("count", 0) or 0)
+            results.append(
+                {
+                    **row,
+                    "business_name": lead.get("business_name", ""),
+                    "category": lead.get("category", ""),
+                    "location": lead.get("location", ""),
+                    "inbound_count": count,
+                }
+            )
+        return results
+
+    def get_metrics(self) -> dict[str, int]:
+        return {
+            "leads_total": self._count("leads"),
+            "leads_qualified": self._count("leads", {"stage": "eq.qualified"}),
+            "leads_suppressed": self._count("leads", {"stage": "eq.suppressed"}),
+            "approvals_pending": self._count("approvals", {"status": "eq.pending"}),
+            "approvals_ready": self._count("approvals", {"status": "eq.approved"}),
+            "messages_sent": self._count(
+                "outbound_messages", {"delivery_status": "in.(sent,delivered)"}
+            ),
+            "replies_received": self._count("inbound_messages"),
+            "suppression_total": self._count("suppression_list"),
+            "followups_pending": self._count(
+                "follow_up_schedules", {"status": "in.(scheduled,approval_pending,approved)"}
+            ),
+        }
 
     def mark_draft_sent(self, draft_id: str, *, actor_id: str) -> dict[str, Any]:
         updated = self._request(

@@ -148,6 +148,66 @@ class ApprovalOut(BaseModel):
     telegram_notified: bool = False
 
 
+class DashboardMetrics(BaseModel):
+    leads_total: int
+    leads_qualified: int
+    leads_suppressed: int
+    approvals_pending: int
+    approvals_ready: int
+    messages_sent: int
+    replies_received: int
+    suppression_total: int
+    followups_pending: int
+
+
+class ConversationSummaryOut(BaseModel):
+    id: str
+    lead_id: str
+    channel: str
+    status: str
+    last_intent: str | None
+    last_message_at: str | None
+    business_name: str
+    category: str
+    location: str
+    inbound_count: int
+
+
+class ConversationListResponse(BaseModel):
+    items: list[ConversationSummaryOut]
+
+
+class ConversationOut(BaseModel):
+    id: str
+    lead_id: str
+    channel: str
+    status: str
+    last_intent: str | None
+    last_message_at: str | None
+    created_at: str
+    updated_at: str
+
+
+class InboundMessageOut(BaseModel):
+    id: str
+    lead_id: str | None
+    conversation_id: str | None
+    channel: str
+    sender: str
+    recipient: str
+    subject: str
+    body: str
+    provider_event_id: str
+    intent: str | None
+    classification_confidence: float | None
+    received_at: str
+    created_at: str
+
+
+class InboundMessageListResponse(BaseModel):
+    items: list[InboundMessageOut]
+
+
 class OutboundMessageOut(BaseModel):
     id: str
     lead_id: str
@@ -172,6 +232,8 @@ class LeadDetailResponse(BaseModel):
     drafts: list[DraftOut]
     approvals: list[ApprovalOut]
     activity: list[AuditLogOut]
+    conversation: ConversationOut | None = None
+    inbound_messages: list[InboundMessageOut] = Field(default_factory=list)
 
 
 class AuditLogOut(BaseModel):

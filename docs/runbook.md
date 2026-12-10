@@ -121,7 +121,15 @@ Verify current official pricing, quotas, usage restrictions, and payment-method 
 - Verify a sending domain in Resend (SPF, DKIM, DMARC).
 - Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` on the backend.
 - Without these, the send endpoint returns `503`; no message is marked sent.
-- Inbound reply detection is **not implemented**; do not enable follow-ups.
+- For inbound replies, configure Resend’s supported inbound/forwarding route and set `RESEND_WEBHOOK_SECRET` to the Svix signing secret.
+- Register the webhook URL:
+
+```text
+https://<backend-host>/api/v1/webhooks/resend
+```
+
+- Relay verifies `svix-id`, `svix-timestamp` and `svix-signature`, stores events idempotently, matches the sender to a lead, classifies intent, suppresses opt-outs/declines/bounces, and cancels pending follow-ups.
+- Follow-ups remain disabled until a real inbound reply and bounce are verified end to end.
 
 ### Discovery (OpenStreetMap / Overpass)
 

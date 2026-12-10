@@ -2,7 +2,7 @@
 
 **Status:** Phase 0 documentation finalized **2026-12-10**. Release lock remains **PARTIAL** until Emmanuel resolves the open decisions at the end of this document.
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **38 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
+**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **45 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
 
 ---
 
@@ -59,11 +59,12 @@ This section distinguishes what actually exists from what is planned. It is a sn
 | Core API | Leads, drafts, approvals, activity, settings, system readiness |
 | Local database contents | Development SQLite exists but currently contains **0 leads, 0 drafts, 0 approvals, 0 audit events** |
 | Supabase project | **Not configured** in the local environment; migration and RLS are **not verified against a real project** |
-| xAI / Resend | Provider adapters, strict schemas, research persistence, draft generation, outbound records and idempotent send implemented. **Credentials are absent**, so live calls are not tested. |
+| xAI / Resend | Provider adapters, research/draft persistence, outbound records, idempotent send, and a signed inbound reply webhook implemented. **Credentials and a verified domain/webhook are absent**, so live calls are not tested. |
 | Telegram | Webhook secret verification, numeric allowlist, inline approve/reject, replay protection, `/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`, and approval-request notifications implemented. Needs bot token/webhook configuration; edit is redirected to the dashboard. |
-| React dashboard | Landing, login, overview, leads, lead detail, approvals, activity and settings screens exist and call the API |
+| React dashboard | Landing, login, overview with real metrics, leads, lead detail, approvals, conversations, activity and settings screens exist and call the API |
 | Approvals / settings screens | Implemented in React with real API actions |
-| Conversations / agents screens | **Not implemented**; no fake navigation entries were added |
+| Conversations screen | Implemented with real conversation and inbound-message records |
+| Agents screen | **Not implemented**; no fake navigation entry was added |
 | PWA in React | `public/manifest.webmanifest`, icons and a shell-only service worker implemented; private API/auth responses are excluded from cache |
 | Brand palette | Forest-green, cream and muted-gold tokens applied to the React UI |
 | Local runtime | Backend and frontend were started and verified on **127.0.0.1:8000** and **localhost:5174** |
@@ -208,7 +209,7 @@ Reject, suppress, or route to manual review when:
 
 - **Outbound delivery (Resend):** implemented as an approval-gated, idempotent send path (`POST /api/v1/approvals/{id}/send`) with durable `outbound_messages` records, provider message IDs, delivery status, failure detail, and a daily cap. A verified domain and `RESEND_API_KEY` are still required before live delivery can be tested.
 - **Durable outbox and idempotency:** persist sends in a durable Supabase outbox/task table with idempotency keys, leases, bounded retries, exponential backoff, and dead-letter handling, so restarts or duplicate callbacks cannot send duplicate email.
-- **Inbound reply tracking:** **not implemented yet.** Outbound Resend alone does not provide mailbox access or reply detection. Inbound detection must use a supported, configured inbound route, webhook, or forwarding workflow with signature verification and idempotent processing.
+- **Inbound reply tracking:** implemented as `POST /api/v1/webhooks/resend` with Svix signature verification, idempotent `inbound_messages`, lead matching by contact email, deterministic intent classification, suppression, follow-up cancellation, and Telegram alerts. A real Resend inbound/forwarding route and `RESEND_WEBHOOK_SECRET` are still required before live claims.
 - **Reply handling:** match inbound events to the correct lead/conversation; classify intent (interested, not interested, asking for details, asking about price, negotiating, requesting a meeting, opt-out, out-of-office, bounce, unclear); summarise the thread; alert Emmanuel via Telegram.
 - **Failure safety:** absence of an inbound event must never be treated as “no reply” when inbound tracking is unconfigured, failing, or delayed. Pending follow-ups remain paused/suppressed until the state is resolved.
 
@@ -254,19 +255,21 @@ The private owner dashboard (React on Vercel) is backed **exclusively** by the F
 ### Implemented today
 
 - **Landing** (`/`) and **owner login** (`/login`, including optional TOTP entry).
-- **Overview** (`/app/overview`): real `/health` status, environment, storage backend, TOTP state, and integration-readiness booleans.
-- **Leads** (`/app/leads`): real create, search, stage filter, and list from the API.
-- **Lead detail** (`/app/leads/:leadId`): real editable stage, website status, contact email, notes, and audit activity.
+- **Overview** (`/app/overview`): real persisted counts (leads, qualified, approvals, sent, replies, suppression, pending follow-ups) plus `/health`, environment, storage backend, TOTP state and integration readiness.
+- **Leads** (`/app/leads`): real create, search, stage filter, manual entry and Overpass discovery.
+- **Lead detail** (`/app/leads/:leadId`): real stage, website status, contact email, notes, research, drafts, approvals, inbound replies and audit activity.
+- **Approvals** (`/app/approvals`): pending/approved queues, exact-version decision, delivery and send-once status.
+- **Conversations** (`/app/conversations`): real conversation list, status, last intent and inbound reply thread.
+- **Settings** (`/app/settings`): real target scope, categories, source, daily caps and integration readiness.
 - **Activity** (`/app/activity`): real persisted audit log.
 
 ### Required but not yet implemented
 
-- **Approvals** queue with evidence panel, editable message composer, version warning, approve/reject controls, and honest delivery status.
-- **Conversations** with inbound/outbound history, intent classification, AI summary, suggested reply, suppression state, and human takeover.
-- **Agents and tasks** with actual enabled/paused state, last run, errors, and execution history — never fake “running” indicators.
-- **Settings** for target locations/categories, caps, channels, follow-up limits, AI model, notifications, and automation toggles (no secrets returned to the browser).
-- **System health**: last successful task, wake status, queue depth, delayed/failed jobs, webhook health, and provider errors.
-- Every visible control must work against real backend state, with explicit loading, empty, error, and retry states.
+- **Agents and tasks** with actual enabled/paused state, last run, errors and execution history — never fake “running” indicators.
+- **Conversation intelligence**: AI summary, suggested reply and human-takeover controls (intent classification is implemented; no AI summary yet).
+- **System health depth**: queue depth, delayed/failed jobs, webhook retry history and provider error timeline.
+- Automated follow-up scheduling (blocked until the live inbound gate passes).
+- Every visible control must work against real backend state, with explicit loading, empty, error and retry states.
 
 ---
 
