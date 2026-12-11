@@ -29,7 +29,7 @@ services:
       - key: OWNER_PASSWORD_HASH
         sync: false
       - key: TOTP_ENABLED
-        value: "true"
+        value: "false"
       - key: OWNER_TOTP_SECRET
         sync: false
       - key: OWNER_RECOVERY_CODE_HASHES

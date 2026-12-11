@@ -53,31 +53,46 @@ Visit `http://localhost:5173`. Vite proxies `/api/*` and `/health` to `http://12
 - Maintain distinct Supabase projects (or distinct databases/keys), Render services, Vercel preview/production environments, and Telegram bots/secrets for development vs. production.
 - Never reuse production secrets in local `.env` files.
 
-### Render Backend (`backend/render.yaml`)
+### Render Backend (`backend/render.yaml`) — default onrender.com URL
 
 - **Root directory:** `backend`
 - **Build command:** `pip install -r requirements.txt`
 - **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **Health check path:** `/health`
+- **No custom domain required.** Render supplies a URL such as
+  `https://relay-api.onrender.com` (the actual URL shown by Render).
 - **Required production env vars:**
   - `ENVIRONMENT=production`
   - `COOKIE_SECURE=true`
-  - `COOKIE_SAMESITE=none` (if Vercel frontend and Render backend are on different origins; use `lax` if routed under a custom same-site domain)
-  - `CORS_ORIGINS=https://<your-vercel-domain>`
+  - `COOKIE_SAMESITE=none` (Vercel and Render are different sites)
+  - `CORS_ORIGINS=https://<your-vercel-project>.vercel.app`
+  - `FRONTEND_BASE_URL=https://<your-vercel-project>.vercel.app`
   - `SESSION_SECRET` (32+ random chars)
   - `CSRF_SECRET` (32+ random chars)
-  - `OWNER_EMAIL`
+  - `OWNER_EMAIL`, `OWNER_DISPLAY_NAME`, `OWNER_USERNAME`
   - `OWNER_PASSWORD_HASH` (Argon2id hash)
-  - `TOTP_ENABLED=true` (recommended)
-  - `OWNER_TOTP_SECRET`
-  - `OWNER_RECOVERY_CODE_HASHES` (comma-separated SHA-256 hashes)
+  - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+  - `GROQ_API_KEY`, optional `GROQ_MODEL`, `GROQ_BASE_URL`
+  - `RESEND_API_KEY`; `RESEND_FROM_EMAIL` and `RESEND_WEBHOOK_SECRET` only after a domain is verified
+  - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_ALLOWED_USER_IDS`
+  - `TOTP_ENABLED=false` initially; set `true` and add `OWNER_TOTP_SECRET` + `OWNER_RECOVERY_CODE_HASHES` after generating them
+- **Supabase:** run migrations `001`, `002`, and `003` in the same project whose URL is configured above.
+- **Telegram webhook:** register `https://<render-host>/api/v1/telegram/webhook` with `secret_token=<TELEGRAM_WEBHOOK_SECRET>`.
 
-### Vercel Frontend (`frontend/vercel.json`)
+### Vercel Frontend (`frontend/vercel.json`) — default vercel.app URL
 
 - **Root directory:** `frontend`
 - **Build command:** `npm run build`
 - **Output directory:** `dist`
-- **Environment variables:** Only `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` (no secret keys).
+- **Environment variable:** `VITE_API_BASE_URL=https://<render-host>` only (no secrets).
+- **No custom domain required.** Vercel supplies a URL such as
+  `https://relay-frontend.vercel.app`.
+
+### Resend without a custom domain
+
+- Resend requires a verified sending domain for prospect email. Without one, leave `RESEND_FROM_EMAIL` and `RESEND_WEBHOOK_SECRET` unset.
+- Relay will honestly return `503` for sends until the domain is verified; inbound reply tracking also remains inactive.
+- Do not use a fabricated or unverified sender address.
 
 ## 3. Render Free-Tier Availability & Monitoring
 
