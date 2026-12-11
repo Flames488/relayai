@@ -36,7 +36,7 @@ business-acquisition-agent-demo/
 - The service worker caches the interface so the shell can reopen offline. Demo records and actions remain browser-local and are not synchronised.
 
 ## What is not connected
-This is a frontend-only prototype. PWA installation does not turn it into a live backend or secure production admin system. It does not call Grok/xAI, Resend, Telegram, Supabase, Google Maps, or a live Render API. Sample leads, messages, activity and metrics are local demo data. Approving a draft does **not** send an email.
+This is a frontend-only prototype. PWA installation does not turn it into a live backend or secure production admin system. It does not call Groq, Resend, Telegram, Supabase, Google Maps, or a live Render API. Sample leads, messages, activity and metrics are local demo data. Approving a draft does **not** send an email.
 
 ## Suggested React migration
 - `index.html` → `src/pages/LandingPage.jsx`
@@ -52,5 +52,5 @@ This is a frontend-only prototype. PWA installation does not turn it into a live
 3. Supabase RLS and durable job/outbox tables.
 4. Telegram approval callbacks validated server-side and bound to the authorised Telegram user ID.
 5. Resend send pipeline with idempotency and verified sender domain.
-6. Grok/xAI API calls from the backend only; never expose API keys in browser code.
+6. Groq API calls from the backend only; never expose API keys in browser code.
 7. Rate limits, opt-out suppression, deduplication and audit logging.
