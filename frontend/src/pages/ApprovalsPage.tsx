@@ -10,6 +10,7 @@ import {
   sendApprovedEmail,
 } from "../api/approvals";
 import { ApiError } from "../api/client";
+import { sendTelegramDigest } from "../api/telegram";
 
 export function ApprovalsPage() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
@@ -18,6 +19,7 @@ export function ApprovalsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [digestBusy, setDigestBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -79,6 +81,26 @@ export function ApprovalsPage() {
     }
   }
 
+  async function handleSendDigest() {
+    setDigestBusy(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const result = await sendTelegramDigest();
+      setNotice(
+        result.pending === 0
+          ? "Morning digest sent to Telegram: no messages need approval right now."
+          : `Morning digest sent to ${result.chats} chat(s) for ${result.pending} pending approval(s).`
+      );
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "The Telegram digest could not be sent."
+      );
+    } finally {
+      setDigestBusy(false);
+    }
+  }
+
   async function handleRequestApproval(draftId: string) {
     setBusyId(draftId);
     setNotice(null);
@@ -110,9 +132,19 @@ export function ApprovalsPage() {
             invalidates its pending approval.
           </p>
         </div>
-        <button className="btn btn-ghost" type="button" onClick={() => void load()}>
-          Refresh
-        </button>
+        <div className="hero-actions">
+          <button
+            className="btn btn-primary"
+            type="button"
+            disabled={digestBusy}
+            onClick={() => void handleSendDigest()}
+          >
+            {digestBusy ? "Sending digest..." : "Send Telegram digest"}
+          </button>
+          <button className="btn btn-ghost" type="button" onClick={() => void load()}>
+            Refresh
+          </button>
+        </div>
       </div>
 
       {notice && (

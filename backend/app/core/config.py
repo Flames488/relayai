@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     telegram_webhook_secret: str = ""
     telegram_allowed_user_ids: str = ""
     telegram_api_base_url: str = "https://api.telegram.org"
+    telegram_digest_token: str = ""
     frontend_base_url: str = "http://localhost:5174"
 
     # Phase 3 discovery (public OpenStreetMap data via the Overpass API)

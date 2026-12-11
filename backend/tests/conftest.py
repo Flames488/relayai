@@ -31,6 +31,15 @@ for _integration_key in (
 ):
     os.environ[_integration_key] = ""
 
+# A developer .env must not change test behaviour: TestClient talks plain http
+# (so Secure/SameSite=None cookies are dropped) and tests should not inherit the
+# owner's live 2FA state.
+os.environ["COOKIE_SECURE"] = "false"
+os.environ["COOKIE_SAMESITE"] = "lax"
+os.environ["TOTP_ENABLED"] = "false"
+os.environ["OWNER_TOTP_SECRET"] = ""
+os.environ["OWNER_RECOVERY_CODE_HASHES"] = ""
+
 TEST_PASSWORD = "RelayOwner!StrongPassword2026"
 TEST_EMAIL = "owner@relay.local"
 

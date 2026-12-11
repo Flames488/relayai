@@ -1,0 +1,27 @@
+name: Telegram morning digest
+
+on:
+  schedule:
+    # 06:00 UTC = 07:00 in Lagos (WAT, UTC+1).
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send the Relay approval digest
+        env:
+          RELAY_API_BASE_URL: ${{ secrets.RELAY_API_BASE_URL }}
+          TELEGRAM_DIGEST_TOKEN: ${{ secrets.TELEGRAM_DIGEST_TOKEN }}
+        run: |
+          if [ -z "$RELAY_API_BASE_URL" ] || [ -z "$TELEGRAM_DIGEST_TOKEN" ]; then
+            echo "Set RELAY_API_BASE_URL and TELEGRAM_DIGEST_TOKEN repository secrets first." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST "${RELAY_API_BASE_URL%/}/api/v1/telegram/digest/scheduled" \
+            -H "X-Digest-Token: $TELEGRAM_DIGEST_TOKEN"

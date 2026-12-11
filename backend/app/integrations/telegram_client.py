@@ -71,6 +71,19 @@ class TelegramClient:
             payload["reply_markup"] = reply_markup
         self._post("sendMessage", payload)
 
+    def get_updates(self, *, offset: int | None = None, timeout: int = 25) -> list[dict[str, Any]]:
+        payload: dict[str, Any] = {
+            "timeout": timeout,
+            "allowed_updates": ["message", "callback_query"],
+        }
+        if offset is not None:
+            payload["offset"] = offset
+        result = self._post("getUpdates", payload).get("result")
+        return result if isinstance(result, list) else []
+
+    def delete_webhook(self) -> None:
+        self._post("deleteWebhook", {"drop_pending_updates": False})
+
     def answer_callback(self, *, callback_query_id: str, text: str) -> None:
         self._post(
             "answerCallbackQuery",

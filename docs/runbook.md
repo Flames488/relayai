@@ -158,11 +158,13 @@ https://<backend-host>/api/v1/webhooks/resend
 
 ### Telegram
 
-- Implemented: webhook secret verification, numeric allowlist, inline approve/reject, replay/expiry protection, approval notifications, and read-only commands (`/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`).
+- Implemented: webhook secret verification, numeric allowlist, inline approve/reject, replay/expiry protection, approval notifications, approve-and-send, the morning digest, and commands (`/start`, `/help`, `/pending`, `/digest`, `/leads`, `/status`, `/stats`, `/agents`, `/pause`, `/resume`).
+- Approving an inline card approves that exact snapshot and immediately attempts delivery through the normal approval-gated Resend path. If sending is blocked (paused, cap, no verified domain), Telegram reports that honestly and the approval stays visible in the dashboard.
 - Create a bot with `@BotFather`, then set:
   - `TELEGRAM_BOT_TOKEN`
   - `TELEGRAM_WEBHOOK_SECRET`
   - `TELEGRAM_ALLOWED_USER_IDS` (comma-separated numeric IDs)
+  - `TELEGRAM_DIGEST_TOKEN` (random scheduler token for the morning digest)
   - `FRONTEND_BASE_URL` (public dashboard URL used in “View lead” links)
 - Register the webhook after the backend is publicly reachable:
 
@@ -170,7 +172,16 @@ https://<backend-host>/api/v1/webhooks/resend
 curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<backend-host>/api/v1/telegram/webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>"
 ```
 
-- The bot does not send email. Approval is still required; sending remains a separate dashboard action.
+- **Morning digest.** `POST /api/v1/telegram/digest/scheduled` with header `X-Digest-Token: <TELEGRAM_DIGEST_TOKEN>` sends one summary and an APPROVE/REJECT card per pending approval to every allowlisted chat. The owner can also press **Send Telegram digest** on the Approvals page, which calls the session-authenticated `POST /api/v1/telegram/digest`.
+- Schedule it from GitHub Actions (`.github/workflows/telegram-digest.yml`, 06:00 UTC = 07:00 Lagos) with repository secrets `RELAY_API_BASE_URL` and `TELEGRAM_DIGEST_TOKEN`, or from Render Cron with the same URL and header.
+- **Local polling.** Without a public webhook, run the long-poll worker so the bot receives `/digest` and approval taps on your machine:
+
+```powershell
+cd C:\Users\USER\OneDrive\Desktop\relay\backend
+.\.venv\Scripts\python.exe -m app.workers.telegram_poll
+```
+
+If a webhook is still registered, `getUpdates` returns 409; review it, then rerun with `--takeover` to delete it and poll locally. Set the webhook again before deploying.
 - Inline editing is not implemented in Telegram; the EDIT button redirects to the dashboard.
 
 ### Local run commands

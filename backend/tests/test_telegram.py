@@ -6,12 +6,13 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
-from app.integrations.deps import get_telegram_client
+from app.integrations.deps import get_resend_client, get_telegram_client
 from app.main import create_app
 from app.security.passwords import hash_password
 from tests.conftest import TEST_EMAIL, TEST_PASSWORD
 
 SECRET = "telegram-test-webhook-secret"
+DIGEST_TOKEN = "telegram-test-digest-token"
 ALLOWED_ID = 111
 
 
@@ -37,7 +38,29 @@ class FakeTelegram:
         self.approvals.append({"chat_id": chat_id, "approval": approval, "lead": lead})
 
 
-def _telegram_client(tmp_path: Path) -> tuple[TestClient, FakeTelegram]:
+class FakeSender:
+    configured = True
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+
+    def send_email(
+        self, *, to: str, subject: str, body: str, idempotency_key: str
+    ) -> dict[str, Any]:
+        self.sent.append(
+            {
+                "to": to,
+                "subject": subject,
+                "body": body,
+                "idempotency_key": idempotency_key,
+            }
+        )
+        return {"provider_message_id": f"fake-{len(self.sent)}", "status": "sent"}
+
+
+def _telegram_client(
+    tmp_path: Path, *, digest_token: str = DIGEST_TOKEN
+) -> tuple[TestClient, FakeTelegram]:
     settings = Settings(
         environment="development",
         session_secret="test-session-secret-minimum-32-characters-long",
@@ -48,6 +71,7 @@ def _telegram_client(tmp_path: Path) -> tuple[TestClient, FakeTelegram]:
         telegram_bot_token="123456:test-token",
         telegram_webhook_secret=SECRET,
         telegram_allowed_user_ids=f"{ALLOWED_ID},222",
+        telegram_digest_token=digest_token,
         frontend_base_url="http://localhost:5174",
         dev_sqlite_path=str(tmp_path / "telegram.db"),
     )
@@ -214,3 +238,128 @@ def test_pending_command_returns_real_records(tmp_path) -> None:
     )
     assert response.status_code == 200
     assert any("Telegram Test Kitchen" in item["text"] for item in fake.messages)
+
+
+def test_approve_callback_sends_exactly_once_with_configured_email(tmp_path) -> None:
+    client, fake = _telegram_client(tmp_path)
+    sender = FakeSender()
+    client.app.dependency_overrides[get_resend_client] = lambda: sender
+    headers = _auth_headers(client)
+    _, approval_id = _pending_approval(client, headers)
+
+    first = client.post(
+        "/api/v1/telegram/webhook",
+        json=_callback(approval_id),
+        headers={"X-Telegram-Bot-Api-Secret-Token": SECRET},
+    )
+    assert first.status_code == 200
+    result = first.json()["result"]
+    assert result["sent"] is True
+    assert len(sender.sent) == 1
+    assert sender.sent[0]["to"] == "hello@telegram.example"
+    assert any(item["text"] == "Approved and sent." for item in fake.answers)
+
+    replay = client.post(
+        "/api/v1/telegram/webhook",
+        json=_callback(approval_id),
+        headers={"X-Telegram-Bot-Api-Secret-Token": SECRET},
+    )
+    assert replay.json()["result"]["reason"] == "conflict"
+    assert len(sender.sent) == 1
+
+
+def test_owner_digest_sends_an_actionable_card_per_pending_approval(tmp_path) -> None:
+    client, fake = _telegram_client(tmp_path)
+    headers = _auth_headers(client)
+    _pending_approval(client, headers)
+    fake.messages.clear()
+    fake.approvals.clear()
+
+    response = client.post("/api/v1/telegram/digest", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["pending"] == 1
+    assert body["chats"] == 2
+    assert body["sent_requests"] == 2
+    assert len(fake.approvals) == 2
+    assert any("Morning digest" in item["text"] for item in fake.messages)
+
+
+def test_digest_reports_when_nothing_needs_approval(tmp_path) -> None:
+    client, fake = _telegram_client(tmp_path)
+    headers = _auth_headers(client)
+
+    response = client.post("/api/v1/telegram/digest", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["pending"] == 0
+    assert body["sent_requests"] == 0
+    assert any("no messages need approval" in item["text"] for item in fake.messages)
+
+
+def test_digest_requires_an_owner_session(tmp_path) -> None:
+    client, _ = _telegram_client(tmp_path)
+    response = client.post("/api/v1/telegram/digest")
+    assert response.status_code in (401, 403)
+
+
+def test_scheduled_digest_requires_the_configured_token(tmp_path) -> None:
+    client, fake = _telegram_client(tmp_path)
+    assert client.post("/api/v1/telegram/digest/scheduled").status_code == 403
+    assert (
+        client.post(
+            "/api/v1/telegram/digest/scheduled",
+            headers={"X-Digest-Token": "wrong"},
+        ).status_code
+        == 403
+    )
+
+    response = client.post(
+        "/api/v1/telegram/digest/scheduled",
+        headers={"X-Digest-Token": DIGEST_TOKEN},
+    )
+    assert response.status_code == 200
+    assert response.json()["pending"] == 0
+    assert any("no messages need approval" in item["text"] for item in fake.messages)
+
+
+def test_scheduled_digest_queues_needs_review_drafts_then_sends_cards(tmp_path) -> None:
+    client, fake = _telegram_client(tmp_path)
+    headers = _auth_headers(client)
+    lead = client.post(
+        "/api/v1/leads",
+        headers=headers,
+        json={"business_name": "Morning Queue Bakery", "contact_email": "hello@morning.example"},
+    ).json()
+    client.post(
+        "/api/v1/drafts",
+        headers=headers,
+        json={
+            "lead_id": lead["id"],
+            "recipient": "hello@morning.example",
+            "subject": "An idea for Morning Queue Bakery",
+            "body": "Hi Morning Queue Bakery, I have one practical idea worth a short look.",
+        },
+    )
+    fake.messages.clear()
+    fake.approvals.clear()
+
+    response = client.post(
+        "/api/v1/telegram/digest/scheduled",
+        headers={"X-Digest-Token": DIGEST_TOKEN},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["prepared"] == 1
+    assert body["pending"] == 1
+    assert len(fake.approvals) == 2
+    assert any("Morning digest" in item["text"] for item in fake.messages)
+
+
+def test_scheduled_digest_is_disabled_without_a_configured_token(tmp_path) -> None:
+    client, _ = _telegram_client(tmp_path, digest_token="")
+    response = client.post(
+        "/api/v1/telegram/digest/scheduled",
+        headers={"X-Digest-Token": ""},
+    )
+    assert response.status_code == 503
