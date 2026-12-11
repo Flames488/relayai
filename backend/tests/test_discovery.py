@@ -106,6 +106,39 @@ def test_discovery_creates_leads_and_skips_duplicates(tmp_path) -> None:
     assert duplicate_result["skipped_duplicate_count"] == 2
 
 
+def test_discovery_uses_fallback_endpoint_when_primary_is_at_capacity() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host)
+        if request.url.host == "primary.example":
+            return httpx.Response(502, text="at capacity")
+        return httpx.Response(
+            200,
+            json={
+                "elements": [
+                    {
+                        "type": "node",
+                        "id": 501,
+                        "tags": {"name": "Fallback Kitchen", "amenity": "restaurant"},
+                    }
+                ]
+            },
+        )
+
+    source = OverpassDiscoverySource(
+        api_url="https://primary.example/api/interpreter",
+        fallback_api_urls=["https://fallback.example/api/interpreter"],
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        min_interval_seconds=0,
+    )
+    results = source.search(city="Lagos", category="restaurant", limit=5)
+    assert len(results) == 1
+    assert results[0]["business_name"] == "Fallback Kitchen"
+    assert calls[0] == "primary.example"
+    assert "fallback.example" in calls
+
+
 def test_discovery_source_rate_limit_error_is_reported() -> None:
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(429, text="slow down")

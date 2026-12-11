@@ -2252,7 +2252,7 @@ class SupabaseRestRepository:
             "leads",
             params={
                 "select": "*",
-                "contact_email": f"ilike.{normalized}",
+                "contact_email": f"eq.{normalized}",
                 "order": "created_at.desc",
                 "limit": "1",
             },
@@ -2555,25 +2555,32 @@ class SupabaseRestRepository:
             "GET",
             "conversations",
             params={
-                "select": "*,leads(business_name,category,location),inbound_messages(count)",
+                "select": "*,leads(business_name,category,location)",
                 "order": "updated_at.desc",
                 "limit": str(limit),
             },
         ).json()
+        inbound_rows = self._request(
+            "GET",
+            "inbound_messages",
+            params={"select": "conversation_id", "limit": "1000"},
+        ).json()
+        inbound_counts: dict[str, int] = {}
+        for inbound in inbound_rows:
+            conversation_id = inbound.get("conversation_id")
+            if conversation_id:
+                inbound_counts[conversation_id] = inbound_counts.get(conversation_id, 0) + 1
+
         results: list[dict[str, Any]] = []
         for row in rows:
             lead = row.pop("leads", None) or {}
-            inbound = row.pop("inbound_messages", None) or []
-            count = 0
-            if isinstance(inbound, list) and inbound and isinstance(inbound[0], dict):
-                count = int(inbound[0].get("count", 0) or 0)
             results.append(
                 {
                     **row,
                     "business_name": lead.get("business_name", ""),
                     "category": lead.get("category", ""),
                     "location": lead.get("location", ""),
-                    "inbound_count": count,
+                    "inbound_count": inbound_counts.get(row.get("id"), 0),
                 }
             )
         return results

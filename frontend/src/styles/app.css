@@ -325,6 +325,21 @@ h2 {
   font-size: 0.92rem;
 }
 
+.paused-banner {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(184, 137, 59, 0.45);
+  background: rgba(184, 137, 59, 0.12);
+  color: var(--text);
+}
+
+.paused-banner a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .conversation-layout {
   display: grid;
   grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.4fr);

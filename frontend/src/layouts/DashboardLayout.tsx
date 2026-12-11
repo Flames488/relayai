@@ -1,9 +1,25 @@
-import { NavLink, Outlet, useNavigate, useOutletContext } from "react-router-dom";
-import { logoutOwner, OwnerSession } from "../api/auth";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useNavigate, useOutletContext } from "react-router-dom";
+import { fetchSystemReadiness, logoutOwner, OwnerSession } from "../api/auth";
 
 export function DashboardLayout() {
   const session = useOutletContext<OwnerSession>();
   const navigate = useNavigate();
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchSystemReadiness()
+      .then((readiness) => {
+        if (active) setPaused(readiness.paused);
+      })
+      .catch(() => {
+        // The session guard already handles backend-unavailable states.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleLogout() {
     await logoutOwner();
@@ -56,6 +72,12 @@ export function DashboardLayout() {
           </button>
         </div>
       </header>
+      {paused && (
+        <div className="paused-banner" role="status">
+          <strong>Relay is paused.</strong> Discovery, research, drafting, sending and follow-up
+          scheduling are blocked. <Link to="/app/settings">Resume in Settings</Link>
+        </div>
+      )}
       <Outlet context={session} />
     </main>
   );

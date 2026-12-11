@@ -95,11 +95,12 @@ class OverpassDiscoverySource:
         self,
         *,
         api_url: str = "https://overpass-api.de/api/interpreter",
+        fallback_api_urls: list[str] | None = None,
         user_agent: str = "Relay/0.3 (private business-development assistant)",
         min_interval_seconds: int = 2,
         client: httpx.Client | None = None,
     ) -> None:
-        self._api_url = api_url
+        self._endpoints = [api_url, *(fallback_api_urls or [])]
         self._user_agent = user_agent
         self._min_interval_seconds = min_interval_seconds
         self._client = client or httpx.Client(timeout=30.0, follow_redirects=True)
@@ -117,44 +118,49 @@ class OverpassDiscoverySource:
     def search(self, *, city: str, category: str, limit: int) -> list[dict[str, Any]]:
         query = build_query(city, category, limit)
         response: httpx.Response | None = None
-        for attempt in range(2):
-            self._respect_minimum_interval()
-            try:
-                response = self._client.post(
-                    self._api_url,
-                    data={"data": query},
-                    headers={
-                        "User-Agent": self._user_agent,
-                        "Accept": "application/json",
-                    },
-                )
-            except httpx.HTTPError as exc:
-                if attempt == 0:
+        for endpoint in self._endpoints:
+            for attempt in range(2):
+                self._respect_minimum_interval()
+                try:
+                    response = self._client.post(
+                        endpoint,
+                        data={"data": query},
+                        headers={
+                            "User-Agent": self._user_agent,
+                            "Accept": "application/json",
+                        },
+                    )
+                except httpx.HTTPError:
+                    response = None
+                    if attempt == 0:
+                        time.sleep(2)
+                        continue
+                    break
+
+                if response.status_code in (502, 503, 504) and attempt == 0:
                     time.sleep(2)
                     continue
-                raise OverpassError(
-                    "The discovery source could not be reached. No leads were created."
-                ) from exc
+                break
 
-            if response.status_code in (502, 503, 504) and attempt == 0:
-                time.sleep(2)
+            if response is None:
                 continue
+            if response.status_code == 429:
+                raise OverpassError(
+                    "The discovery source asked Relay to slow down. Try again shortly."
+                )
+            if response.status_code >= 500:
+                response = None
+                continue
+            if response.status_code >= 400:
+                raise OverpassError(
+                    f"The discovery source returned an error ({response.status_code})."
+                )
             break
 
         if response is None:
-            raise OverpassError("The discovery source did not return a response.")
-        if response.status_code == 429:
             raise OverpassError(
-                "The discovery source asked Relay to slow down. Try again shortly."
-            )
-        if response.status_code in (502, 503, 504):
-            raise OverpassError(
-                "The public discovery endpoint is currently at capacity. "
+                "The public discovery endpoints could not be reached or are at capacity. "
                 "No leads were created; try again later."
-            )
-        if response.status_code >= 400:
-            raise OverpassError(
-                f"The discovery source returned an error ({response.status_code})."
             )
         try:
             payload = response.json()

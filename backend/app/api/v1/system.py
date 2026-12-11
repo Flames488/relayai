@@ -28,6 +28,7 @@ class ReadinessResponse(BaseModel):
     timestamp: str
     integrations: dict[str, bool]
     missing_config: list[str]
+    paused: bool
     render_notes: str
 
 
@@ -56,16 +57,18 @@ def dashboard_metrics(
 def system_readiness(
     owner: Annotated[OwnerPrincipal, Depends(require_owner)],
     settings: Annotated[Settings, Depends(get_settings)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
 ) -> ReadinessResponse:
     """Owner-only system readiness summary (never exposes secrets or DB contents)."""
     return ReadinessResponse(
         status="ok",
-        phase="phase_2_database_and_core_api",
+        phase="phase_10_measurement_and_pilot",
         environment=settings.environment,
         storage_backend=settings.storage_backend,
         owner_email=owner.email,
         timestamp=datetime.now(UTC).isoformat(),
         integrations=settings.integration_readiness,
         missing_config=settings.missing_config,
+        paused=repo.is_system_paused(),
         render_notes="Free web services sleep after 15m idle; durable state belongs in Supabase.",
     )

@@ -71,6 +71,7 @@ class Settings(BaseSettings):
 
     # Phase 3 discovery (public OpenStreetMap data via the Overpass API)
     overpass_api_url: str = "https://overpass-api.de/api/interpreter"
+    overpass_fallback_api_urls: str = ""
     overpass_user_agent: str = "Relay/0.3 (private business-development assistant)"
     discovery_min_interval_seconds: int = Field(default=2, ge=1, le=60)
 
@@ -116,6 +117,14 @@ class Settings(BaseSettings):
     @property
     def recovery_code_hash_list(self) -> list[str]:
         return [item.strip().lower() for item in self.owner_recovery_code_hashes.split(",") if item.strip()]
+
+    @property
+    def overpass_fallback_url_list(self) -> list[str]:
+        return [
+            item.strip()
+            for item in self.overpass_fallback_api_urls.split(",")
+            if item.strip()
+        ]
 
     @property
     def telegram_allowed_user_id_set(self) -> set[str]:

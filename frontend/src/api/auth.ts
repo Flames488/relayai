@@ -34,6 +34,7 @@ export interface SystemReadiness {
     telegram_configured: boolean;
   };
   missing_config: string[];
+  paused: boolean;
   render_notes: string;
 }
 

@@ -54,7 +54,7 @@ def test_login_readiness_and_logout_flow(client: TestClient) -> None:
     readiness_res = client.get("/api/v1/system/readiness")
     assert readiness_res.status_code == 200
     readiness = readiness_res.json()
-    assert readiness["phase"] == "phase_2_database_and_core_api"
+    assert readiness["phase"] == "phase_10_measurement_and_pilot"
     assert readiness["storage_backend"] == "sqlite_dev"
     assert set(readiness["integrations"].keys()) == {
         "supabase_configured",

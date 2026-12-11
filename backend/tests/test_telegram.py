@@ -178,6 +178,22 @@ def test_allowlisted_callback_approves_once_and_replay_is_rejected(tmp_path) -> 
     assert sum(item["id"] == approval_id for item in approved_after) == 1
 
 
+def test_edit_callback_links_to_the_lead_record(tmp_path) -> None:
+    client, fake = _telegram_client(tmp_path)
+    headers = _auth_headers(client)
+    lead_id, approval_id = _pending_approval(client, headers)
+
+    response = client.post(
+        "/api/v1/telegram/webhook",
+        json=_callback(approval_id, action="edit"),
+        headers={"X-Telegram-Bot-Api-Secret-Token": SECRET},
+    )
+    assert response.status_code == 200
+    assert response.json()["result"]["reason"] == "edit_redirect"
+    assert any(f"/app/leads/{lead_id}" in item["text"] for item in fake.messages)
+    assert not any(f"/app/leads/{approval_id}" in item["text"] for item in fake.messages)
+
+
 def test_pending_command_returns_real_records(tmp_path) -> None:
     client, fake = _telegram_client(tmp_path)
     headers = _auth_headers(client)

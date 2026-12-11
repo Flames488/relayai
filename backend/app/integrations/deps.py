@@ -67,6 +67,7 @@ def get_discovery_source(request: Request) -> OverpassDiscoverySource:
         settings: Settings = request.app.state.settings
         source = OverpassDiscoverySource(
             api_url=settings.overpass_api_url,
+            fallback_api_urls=settings.overpass_fallback_url_list,
             user_agent=settings.overpass_user_agent,
             min_interval_seconds=settings.discovery_min_interval_seconds,
         )

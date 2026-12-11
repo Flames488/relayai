@@ -137,3 +137,6 @@ def test_settings_api_can_pause_and_resume(tmp_path) -> None:
     assert paused.status_code == 200
     assert paused.json()["value"]["paused"] is True
     assert app.state.repository.is_system_paused() is True
+    readiness = client.get("/api/v1/system/readiness")
+    assert readiness.status_code == 200
+    assert readiness.json()["paused"] is True

@@ -106,6 +106,7 @@ Verify current official pricing, quotas, usage restrictions, and payment-method 
 2. Open the SQL editor and run, in order:
    - `database/migrations/001_initial_schema.sql`
    - `database/migrations/002_used_recovery_codes.sql`
+   - `database/migrations/003_service_role_grants.sql`
 3. Set backend variables:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY` (backend only, never `VITE_*`)

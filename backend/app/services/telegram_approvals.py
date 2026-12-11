@@ -80,7 +80,17 @@ class TelegramApprovalService:
             return {"handled": False, "reason": "bad_callback"}
 
         if action == "edit":
-            link = f"{self._settings.frontend_base_url.rstrip('/')}/app/leads/{approval_id}"
+            try:
+                approval = self._repo.get_approval(approval_id)
+            except NotFoundError:
+                self._telegram.answer_callback(
+                    callback_query_id=callback_id, text="Approval not found."
+                )
+                return {"handled": False, "reason": "not_found"}
+            link = (
+                f"{self._settings.frontend_base_url.rstrip('/')}/app/leads/"
+                f"{approval['lead_id']}"
+            )
             self._telegram.answer_callback(
                 callback_query_id=callback_id,
                 text="Editing requires the dashboard.",
