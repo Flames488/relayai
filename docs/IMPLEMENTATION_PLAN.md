@@ -14,7 +14,7 @@ This document tracks what is actually implemented. It does not claim an integrat
 |---|---|---|---|
 | 0 | Lock the first release | **PARTIAL** | Scope, migration and implementation docs exist; 2–3 categories, first city and discovery-source approval remain open |
 | 1 | Project foundation | **PARTIAL** | FastAPI, config, logging, `/health`, versioned API, owner auth, CSRF, throttling, TOTP support, React shell. No production deployment or monitoring yet. TOTP disabled locally. |
-| 2 | Database & core API | **PARTIAL** | Canonical Postgres migration + SQLite dev repository; lead/draft/approval/activity/settings APIs; deduplication; audit logs; research/outbound tables added. Real Supabase project not provisioned or RLS-tested. |
+| 2 | Database & core API | **PARTIAL** | Canonical Postgres migrations + SQLite dev repository; lead/draft/approval/activity/settings APIs; deduplication; audit logs; research/outbound tables. Supabase configured; service-role reads and anon denial verified. Live write paths still need pilot verification. |
 | 3 | Lead discovery | **PARTIAL** | OpenStreetMap/Overpass adapter, bounded four-city search, evidence/provenance, dedup, React discovery form, mocked API tests. Live Overpass call not yet exercised against the public endpoint. |
 | 4 | Research & qualification | **PARTIAL** | Groq adapter, strict JSON schema, evidence-only prompt, fabricated-source stripping, persisted research runs, score/stage update, React research panel. Requires `GROQ_API_KEY`; no live call tested. |
 | 5 | Outreach drafts | **PARTIAL** | AI draft generator with word/placeholder guards, versioned drafts, editing UI. Requires research + verified contact email. Manual drafts also supported. |

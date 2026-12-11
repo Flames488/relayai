@@ -58,7 +58,7 @@ This section distinguishes what actually exists from what is planned. It is a sn
 | Database layer | Canonical Postgres migration committed; local development uses a durable SQLite fallback |
 | Core API | Leads, drafts, approvals, activity, settings, system readiness |
 | Local database contents | Development SQLite exists but currently contains **0 leads, 0 drafts, 0 approvals, 0 audit events** |
-| Supabase project | **Not configured** in the local environment; migration and RLS are **not verified against a real project** |
+| Supabase project | Configured; service-role reads verified `200` and anon access denied `401`. Live write paths still need pilot verification. |
 | Groq / Resend | Provider adapters, research/draft persistence, outbound records, idempotent send, and a signed inbound reply webhook implemented. **Credentials and a verified domain/webhook are absent**, so live calls are not tested. |
 | Telegram | Webhook secret verification, numeric allowlist, inline approve/reject, replay protection, `/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`, `/pause`, `/resume`, and approval-request notifications implemented. Needs bot token/webhook configuration; edit is redirected to the dashboard. |
 | React dashboard | Landing, login, overview with real metrics, leads, lead detail, approvals, conversations, activity and settings screens exist and call the API |

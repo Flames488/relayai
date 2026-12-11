@@ -38,10 +38,11 @@ This audit records what is implemented and what still blocks a live pilot. It do
 
 ### High — production blockers
 
-1. **Supabase is not provisioned or RLS-verified.**
-   - Local development uses SQLite.
-   - The migration enables RLS with default deny, but this has not been applied to a real project.
-   - Required: create the project, run `database/migrations/001_initial_schema.sql`, verify anon access is denied and service-role access works, then rerun persistence/restart tests.
+1. **Supabase is configured; read access and anon denial are verified.**
+   - Migrations 001–003 have been applied to the configured project.
+   - Service-role reads for leads, settings, metrics, conversations, source performance, recovery codes and agent tasks return `200`.
+   - The anon key receives `401`, confirming browser access is denied.
+   - Remaining: exercise live create/update/send write paths during the pilot and confirm data survives a backend restart.
 
 2. **No live provider verification.**
    - Groq, Resend outbound, Resend inbound, and Telegram are tested only with mocked transports.
