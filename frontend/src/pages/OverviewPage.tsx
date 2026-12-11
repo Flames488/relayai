@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import {
   DashboardMetrics,
@@ -22,8 +22,10 @@ export function OverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function loadStatus() {
-    setLoading(true);
+  const loadStatus = useCallback(async (showLoading = true) => {
+    if (showLoading) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [h, r, m, s] = await Promise.all([
@@ -39,13 +41,19 @@ export function OverviewPage() {
     } catch {
       setError("Could not reach the backend API. Retry if the backend is waking up.");
     } finally {
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
-  }
+  }, []);
 
   useEffect(() => {
     void loadStatus();
-  }, []);
+    const interval = window.setInterval(() => {
+      void loadStatus(false);
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, [loadStatus]);
 
   return (
     <section className="stack">
@@ -58,9 +66,19 @@ export function OverviewPage() {
             Integration status below reflects the server's actual configuration.
           </p>
         </div>
-        <Link className="btn btn-primary" to="/app/leads">
-          Open leads →
-        </Link>
+        <div className="hero-actions">
+          <button
+            className="btn btn-ghost"
+            type="button"
+            onClick={() => void loadStatus()}
+            disabled={loading}
+          >
+            {loading ? "Refreshing..." : "Refresh status"}
+          </button>
+          <Link className="btn btn-primary" to="/app/leads">
+            Open leads →
+          </Link>
+        </div>
       </div>
 
       {loading && (
