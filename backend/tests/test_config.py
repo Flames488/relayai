@@ -67,7 +67,7 @@ def test_missing_config_lists_names_without_values() -> None:
         owner_password_hash="$argon2id$example",
     )
     missing = settings.missing_config
-    assert "XAI_API_KEY" in missing
+    assert "GROQ_API_KEY" in missing
     assert "SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY" in missing
     assert all("$argon2id" not in item for item in missing)
 
@@ -82,7 +82,7 @@ def test_missing_config_is_empty_when_all_pilot_values_are_present() -> None:
         owner_password_hash="$argon2id$example",
         supabase_url="https://example.supabase.co",
         supabase_service_role_key="service-role-key",
-        xai_api_key="xai-key",
+        groq_api_key="groq-key",
         resend_api_key="re-key",
         resend_from_email="owner@relay.local",
         resend_webhook_secret="whsec_value",
@@ -98,9 +98,13 @@ def test_missing_config_is_empty_when_all_pilot_values_are_present() -> None:
 
 
 def test_log_redaction_strips_provider_tokens() -> None:
-    sample = "Authorization: Bearer abc.def.ghi xai-secret123 re_secret456 123456789:ABCDEF123456789012345"
+    sample = (
+        "Authorization: Bearer abc.def.ghi xai-secret123 gsk_groqsecret789 "
+        "re_secret456 123456789:ABCDEF123456789012345"
+    )
     redacted = redact_sensitive(sample)
     assert "abc.def.ghi" not in redacted
     assert "xai-secret123" not in redacted
+    assert "gsk_groqsecret789" not in redacted
     assert "re_secret456" not in redacted
     assert "ABCDEF123456789012345" not in redacted

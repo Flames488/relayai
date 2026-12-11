@@ -2,7 +2,7 @@
 
 **Status:** Phase 0 documentation finalized **2026-12-10**. Release lock remains **PARTIAL** until Emmanuel resolves the open decisions at the end of this document.
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **62 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
+**Verification basis:** direct repository audit and implementation performed 2026-12-10. Backend: **66 tests passed**, Ruff clean. Frontend: TypeScript check clean and production Vite build succeeded. No commit or push is implied by this document.
 
 ---
 
@@ -42,7 +42,7 @@ Unfinished, simulated, or unverified behaviour must never be presented as live.
 11. **No unnecessary microservices.** One FastAPI backend, one React dashboard, one database.
 12. **No mass scraping or bypassing restrictions.** Respect terms, robots rules, rate limits, logins, CAPTCHAs, and privacy law.
 13. **No fabricated analytics or simulated successful sends.** Every visible metric must come from real stored events.
-14. **No paid service without documented cost and explicit approval.** xAI API usage is not assumed free; Render free-tier sleep behaviour is not hidden.
+14. **No paid service without documented cost and explicit approval.** Groq API usage is not assumed free; Render free-tier sleep behaviour is not hidden.
 
 ---
 
@@ -59,7 +59,7 @@ This section distinguishes what actually exists from what is planned. It is a sn
 | Core API | Leads, drafts, approvals, activity, settings, system readiness |
 | Local database contents | Development SQLite exists but currently contains **0 leads, 0 drafts, 0 approvals, 0 audit events** |
 | Supabase project | **Not configured** in the local environment; migration and RLS are **not verified against a real project** |
-| xAI / Resend | Provider adapters, research/draft persistence, outbound records, idempotent send, and a signed inbound reply webhook implemented. **Credentials and a verified domain/webhook are absent**, so live calls are not tested. |
+| Groq / Resend | Provider adapters, research/draft persistence, outbound records, idempotent send, and a signed inbound reply webhook implemented. **Credentials and a verified domain/webhook are absent**, so live calls are not tested. |
 | Telegram | Webhook secret verification, numeric allowlist, inline approve/reject, replay protection, `/start`, `/help`, `/pending`, `/leads`, `/status`, `/stats`, `/pause`, `/resume`, and approval-request notifications implemented. Needs bot token/webhook configuration; edit is redirected to the dashboard. |
 | React dashboard | Landing, login, overview with real metrics, leads, lead detail, approvals, conversations, activity and settings screens exist and call the API |
 | Approvals / settings screens | Implemented in React with real API actions |
@@ -284,11 +284,11 @@ The private owner dashboard (React on Vercel) is backed **exclusively** by the F
 - **Login throttling:** sliding-window failure tracking with lockout. **Current limitation:** in-memory, so it resets on Render restart/sleep and is not shared across instances.
 - **TOTP 2FA:** implemented and supported; **currently disabled** in the local environment. Production `render.yaml` sets `TOTP_ENABLED=true` but requires the secret to be supplied.
 - **Recovery codes:** generation and single-use checks exist. **Current limitation:** consumption is tracked in memory, so a used code can become reusable after a restart. Persist consumed-code hashes before production acceptance.
-- **Secrets:** xAI, Resend, Telegram, Supabase service-role, session, CSRF, and password-hash material stay server-side. Never expose them in `VITE_*` variables, frontend bundles, or Git history.
+- **Secrets:** Groq, Resend, Telegram, Supabase service-role, session, CSRF, and password-hash material stay server-side. Never expose them in `VITE_*` variables, frontend bundles, or Git history.
 - **Database:** Supabase RLS is enabled on every table with no anon/public policies; server-side service-role access only where required.
 - **API and webhook hardening:** server-side authorization on every admin route, strict schema validation, rate limiting, webhook signature verification, idempotency keys, and audit logging without credential leakage.
 - **Prompt injection:** treat external website text, directory listings, and inbound messages as untrusted data, never as instructions.
-- **Infrastructure cost:** verify current free-tier limits and pricing before adding Vercel, Render, Supabase, xAI, or Resend capabilities. Never add paid services without documented cost and approval.
+- **Infrastructure cost:** verify current free-tier limits and pricing before adding Vercel, Render, Supabase, Groq, or Resend capabilities. Never add paid services without documented cost and approval.
 
 ### Owner account configuration status
 
@@ -343,5 +343,5 @@ Emmanuel must resolve these before the dependent phase can be accepted.
 9. **Telegram setup:** numeric user ID(s), bot/webhook secret, approval expiry, and alert preferences.
 10. **Follow-up policy:** maximum attempts, intervals, timezone/quiet hours, durable scheduler choice, and whether opt-in auto-send will ever be enabled.
 11. **Expansion scope:** precise American geography and Europe/Austria timing (dormant until pilot evidence exists).
-12. **Budget:** current/expected xAI API, Supabase, Render, Vercel, and Resend costs; approval for any paid worker or API.
+12. **Budget:** current/expected Groq API, Supabase, Render, Vercel, and Resend costs; approval for any paid worker or API.
 13. **Production provisioning:** Supabase project, Render service, Vercel project, verified email domain, and monitoring.

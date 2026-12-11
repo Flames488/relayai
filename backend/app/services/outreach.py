@@ -5,8 +5,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app.integrations.groq_client import AIResponseError, GroqClient
 from app.integrations.repository import RelayRepository
-from app.integrations.xai_client import AIResponseError, XAIClient
 from app.schemas.outreach import DraftGenerationOutput
 from app.services.system_control import ensure_not_paused
 
@@ -32,7 +32,7 @@ class OutreachService:
     def __init__(
         self,
         repo: RelayRepository,
-        ai_client: XAIClient,
+        ai_client: GroqClient,
         sender_name: str = "Emmanuel",
     ) -> None:
         self._repo = repo

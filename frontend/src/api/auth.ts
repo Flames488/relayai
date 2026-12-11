@@ -29,7 +29,7 @@ export interface SystemReadiness {
   timestamp: string;
   integrations: {
     supabase_configured: boolean;
-    xai_configured: boolean;
+    groq_configured: boolean;
     resend_configured: boolean;
     telegram_configured: boolean;
   };

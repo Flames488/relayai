@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 _SENSITIVE_PATTERN = re.compile(
-    r"(bearer\s+[a-z0-9\-._~+/]+=*|xai-[a-z0-9\-_]+|re_[a-z0-9\-_]+|\d{8,}:[a-z0-9_\-]{20,})",
+    r"(bearer\s+[a-z0-9\-._~+/]+=*|xai-[a-z0-9\-_]+|gsk_[a-z0-9\-_]+|re_[a-z0-9\-_]+|\d{8,}:[a-z0-9_\-]{20,})",
     re.IGNORECASE,
 )
 

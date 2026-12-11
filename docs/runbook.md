@@ -94,7 +94,7 @@ Verify current official pricing, quotas, usage restrictions, and payment-method 
 - **Vercel:** Hobby/free tier limits for commercial vs. personal use (`https://vercel.com/pricing`).
 - **Render:** Free web service sleep behavior and outbound bandwidth/minute limits (`https://render.com/docs/free`, `https://render.com/docs/faq`, `https://render.com/docs/cronjobs`).
 - **Supabase:** Free tier database size, inactivity pause rules, and Edge Function/scheduling limits (`https://supabase.com/docs`).
-- **xAI API (Grok):** Paid API billing/credits separate from consumer Grok offerings (`https://docs.x.ai/`).
+- **Groq API (Groq):** Paid API billing/credits separate from consumer Groq offerings (`https://console.groq.com/docs/`).
 - **Resend:** Free tier daily/monthly email caps, domain verification, and inbound email availability (`https://resend.com/docs`).
 - **Telegram Bot API:** Free webhook/polling limits (`https://core.telegram.org/bots/api`).
 
@@ -113,11 +113,11 @@ Verify current official pricing, quotas, usage restrictions, and payment-method 
 4. Restart the backend. `/api/v1/system/readiness` should report `storage_backend: supabase`.
 5. Verify RLS remains default-deny for anon/authenticated browser keys and that only the service role reaches the tables.
 
-### xAI research and drafting
+### Groq research and drafting
 
-- Set `XAI_API_KEY`, `XAI_MODEL` (default `grok-3-mini`), and optionally `XAI_BASE_URL`.
+- Set `GROQ_API_KEY`, `GROQ_MODEL` (default `llama-3.3-70b-versatile`), and optionally `GROQ_BASE_URL`.
 - Without the key, research and generation return an honest `503`; no fake result is saved.
-- Confirm current xAI API pricing and usage limits before enabling it.
+- Confirm current Groq API pricing and usage limits before enabling it.
 
 ### Resend approved email
 
@@ -182,7 +182,7 @@ cd C:\Users\USER\OneDrive\Desktop\relay\backend
 Before a live pilot, complete every item in `docs/SECURITY_AUDIT.md`:
 
 - Provision Supabase, apply the migration, and verify default-deny RLS.
-- Configure xAI, a verified Resend domain, the Resend inbound webhook, and the Telegram bot/webhook.
+- Configure Groq, a verified Resend domain, the Resend inbound webhook, and the Telegram bot/webhook.
 - Enable TOTP and verify recovery-code behavior. Consumed recovery-code hashes are persisted in `used_recovery_codes`, so single use survives restarts after migration 002 is applied.
 - Send one real approved email; verify one reply, decline, opt-out and bounce each stop follow-ups and suppress correctly.
 - Run `pip-audit` and `npm audit`, and complete a Supabase backup/restore drill.

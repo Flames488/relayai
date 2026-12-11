@@ -6,21 +6,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-# Tests must never use real integration credentials from a developer .env file.
-for _integration_key in (
-    "SUPABASE_URL",
-    "SUPABASE_ANON_KEY",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "XAI_API_KEY",
-    "RESEND_API_KEY",
-    "RESEND_FROM_EMAIL",
-    "RESEND_WEBHOOK_SECRET",
-    "TELEGRAM_BOT_TOKEN",
-    "TELEGRAM_WEBHOOK_SECRET",
-    "TELEGRAM_ALLOWED_USER_IDS",
-):
-    os.environ[_integration_key] = ""
-
 from app.core.config import Settings
 from app.main import create_app
 from app.security.passwords import hash_password
@@ -30,6 +15,21 @@ from app.security.totp import (
     generate_totp_secret,
     recovery_code_tracker,
 )
+
+# Tests must never use real integration credentials from a developer .env file.
+for _integration_key in (
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "GROQ_API_KEY",
+    "RESEND_API_KEY",
+    "RESEND_FROM_EMAIL",
+    "RESEND_WEBHOOK_SECRET",
+    "TELEGRAM_BOT_TOKEN",
+    "TELEGRAM_WEBHOOK_SECRET",
+    "TELEGRAM_ALLOWED_USER_IDS",
+):
+    os.environ[_integration_key] = ""
 
 TEST_PASSWORD = "RelayOwner!StrongPassword2026"
 TEST_EMAIL = "owner@relay.local"

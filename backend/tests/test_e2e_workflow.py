@@ -21,7 +21,7 @@ WEBHOOK_SECRET = "whsec_" + base64.b64encode(WEBHOOK_KEY).decode()
 
 
 class WorkflowAI:
-    model = "fake-grok"
+    model = "fake-groq"
 
     def complete_json(self, *, system_prompt: str, user_prompt: str) -> dict[str, Any]:
         prompt = system_prompt.lower()

@@ -57,9 +57,9 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
-    xai_api_key: str = ""
-    xai_model: str = "grok-3-mini"
-    xai_base_url: str = "https://api.x.ai/v1"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     resend_api_key: str = ""
     resend_from_email: str = ""
     resend_webhook_secret: str = ""
@@ -145,7 +145,7 @@ class Settings(BaseSettings):
         """Boolean configuration flags only; never expose key material."""
         return {
             "supabase_configured": bool(self.supabase_url.strip() and self.supabase_service_role_key.strip()),
-            "xai_configured": bool(self.xai_api_key.strip()),
+            "groq_configured": bool(self.groq_api_key.strip()),
             "resend_configured": bool(self.resend_api_key.strip() and self.resend_from_email.strip()),
             "telegram_configured": bool(
                 self.telegram_bot_token.strip()
@@ -170,8 +170,8 @@ class Settings(BaseSettings):
             missing.append("COOKIE_SECURE=true")
         if not self.integration_readiness["supabase_configured"]:
             missing.append("SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY")
-        if not self.integration_readiness["xai_configured"]:
-            missing.append("XAI_API_KEY")
+        if not self.integration_readiness["groq_configured"]:
+            missing.append("GROQ_API_KEY")
         if not self.integration_readiness["resend_configured"]:
             missing.append("RESEND_API_KEY + RESEND_FROM_EMAIL")
         if not self.resend_webhook_secret.strip():

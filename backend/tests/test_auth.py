@@ -58,7 +58,7 @@ def test_login_readiness_and_logout_flow(client: TestClient) -> None:
     assert readiness["storage_backend"] == "sqlite_dev"
     assert set(readiness["integrations"].keys()) == {
         "supabase_configured",
-        "xai_configured",
+        "groq_configured",
         "resend_configured",
         "telegram_configured",
     }

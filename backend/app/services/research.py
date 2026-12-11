@@ -5,8 +5,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app.integrations.groq_client import AIResponseError, GroqClient
 from app.integrations.repository import RelayRepository
-from app.integrations.xai_client import AIResponseError, XAIClient
 from app.schemas.research import EvidenceClaim, ResearchOutput
 from app.services.system_control import ensure_not_paused
 
@@ -25,7 +25,7 @@ Rules:
 
 
 class ResearchService:
-    def __init__(self, repo: RelayRepository, ai_client: XAIClient) -> None:
+    def __init__(self, repo: RelayRepository, ai_client: GroqClient) -> None:
         self._repo = repo
         self._ai = ai_client
 

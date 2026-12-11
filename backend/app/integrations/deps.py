@@ -3,11 +3,11 @@ from __future__ import annotations
 from fastapi import Request
 
 from app.core.config import Settings
+from app.integrations.groq_client import GroqClient
 from app.integrations.overpass import OverpassDiscoverySource
 from app.integrations.repository import RelayRepository, build_repository
 from app.integrations.resend_client import ResendClient
 from app.integrations.telegram_client import TelegramClient
-from app.integrations.xai_client import XAIClient
 
 
 def init_repository(settings: Settings) -> RelayRepository:
@@ -48,14 +48,14 @@ def get_resend_client(request: Request) -> ResendClient:
     return client
 
 
-def get_ai_client(request: Request) -> XAIClient:
+def get_ai_client(request: Request) -> GroqClient:
     client = getattr(request.app.state, "ai_client", None)
     if client is None:
         settings: Settings = request.app.state.settings
-        client = XAIClient(
-            api_key=settings.xai_api_key,
-            base_url=settings.xai_base_url,
-            model=settings.xai_model,
+        client = GroqClient(
+            api_key=settings.groq_api_key,
+            base_url=settings.groq_base_url,
+            model=settings.groq_model,
         )
         request.app.state.ai_client = client
     return client

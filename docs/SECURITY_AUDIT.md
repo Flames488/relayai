@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10
 **Scope:** FastAPI backend, React dashboard, local configuration, approval/send/reply workflow.
-**Evidence:** 62 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
+**Evidence:** 66 backend tests pass; Ruff clean; TypeScript clean; production Vite build passes. No commit or deployment is implied.
 
 This audit records what is implemented and what still blocks a live pilot. It does not contain secrets.
 
@@ -44,8 +44,8 @@ This audit records what is implemented and what still blocks a live pilot. It do
    - Required: create the project, run `database/migrations/001_initial_schema.sql`, verify anon access is denied and service-role access works, then rerun persistence/restart tests.
 
 2. **No live provider verification.**
-   - xAI, Resend outbound, Resend inbound, and Telegram are tested only with mocked transports.
-   - Required: configure `XAI_API_KEY`, verified Resend domain, `RESEND_WEBHOOK_SECRET`, and the Telegram bot/webhook; then run one real research, one approved send, one real reply, one bounce, and one Telegram approval.
+   - Groq, Resend outbound, Resend inbound, and Telegram are tested only with mocked transports.
+   - Required: configure `GROQ_API_KEY`, verified Resend domain, `RESEND_WEBHOOK_SECRET`, and the Telegram bot/webhook; then run one real research, one approved send, one real reply, one bounce, and one Telegram approval.
 
 3. **Local secrets live in a OneDrive-synced directory.**
    - `backend/.env` is gitignored but may be synced to cloud storage.

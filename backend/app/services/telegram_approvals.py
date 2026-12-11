@@ -12,6 +12,7 @@ _HELP_TEXT = (
     "/leads - recent leads\n"
     "/status - backend and integration status\n"
     "/stats - lead and approval counts\n"
+    "/agents - durable task queue summary\n"
     "/pause - pause discovery/research/drafting/sending\n"
     "/resume - resume permitted processing\n"
     "/help - this command list"
@@ -163,6 +164,8 @@ class TelegramApprovalService:
             reply = self._format_status()
         elif command == "/stats":
             reply = self._format_stats()
+        elif command == "/agents":
+            reply = self._format_agents()
         elif command == "/pause":
             self._repo.set_system_paused(
                 paused=True, reason="telegram", actor_id=user_id
@@ -214,9 +217,22 @@ class TelegramApprovalService:
             f"Environment: {self._settings.environment}\n"
             f"Storage: {self._settings.storage_backend}\n"
             f"Supabase: {'configured' if integrations['supabase_configured'] else 'not configured'}\n"
-            f"xAI: {'configured' if integrations['xai_configured'] else 'not configured'}\n"
+            f"Groq: {'configured' if integrations['groq_configured'] else 'not configured'}\n"
             f"Resend: {'configured' if integrations['resend_configured'] else 'not configured'}\n"
             f"Telegram: {'configured' if integrations['telegram_configured'] else 'not configured'}"
+        )
+
+    def _format_agents(self) -> str:
+        summary = self._repo.agent_task_summary()
+        return (
+            "Task queue (worker disabled):\n"
+            f"Total: {summary['total']}\n"
+            f"Queued: {summary['queued']}\n"
+            f"Processing: {summary['processing']}\n"
+            f"Completed: {summary['completed']}\n"
+            f"Retryable failed: {summary['retryable_failed']}\n"
+            f"Permanently failed: {summary['permanently_failed']}\n"
+            f"Cancelled: {summary['cancelled']}"
         )
 
     def _format_stats(self) -> str:

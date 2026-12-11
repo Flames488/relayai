@@ -17,7 +17,7 @@ def test_health_endpoint_is_lightweight_and_secret_free() -> None:
         owner_email="owner@relay.local",
         owner_password_hash=hash_password("RelayOwner!StrongPassword2026"),
         supabase_service_role_key="super-secret-supabase-role-key",
-        xai_api_key="xai-secret-api-key",
+        groq_api_key="xai-secret-api-key",
         resend_api_key="re_secret_resend_key",
         telegram_bot_token="123456789:secretTelegramTokenValue",
     )

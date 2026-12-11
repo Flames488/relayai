@@ -75,7 +75,7 @@ export function ConversationsPage() {
       setAnalysisError(
         err instanceof ApiError
           ? err.message
-          : "Could not analyse the conversation. Check XAI_API_KEY configuration."
+          : "Could not analyse the conversation. Check GROQ_API_KEY configuration."
       );
     } finally {
       setAnalyzing(false);

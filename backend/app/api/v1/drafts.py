@@ -5,8 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.integrations.deps import get_ai_client, get_repository
+from app.integrations.groq_client import AIResponseError, AIUnavailableError, GroqClient
 from app.integrations.repository import RelayRepository
-from app.integrations.xai_client import AIResponseError, AIUnavailableError, XAIClient
 from app.schemas.domain import DraftCreate, DraftOut, DraftStatus, DraftUpdate
 from app.schemas.outreach import DraftGenerationRequest
 from app.security.csrf import require_csrf
@@ -45,7 +45,7 @@ def generate_draft(
     payload: DraftGenerationRequest,
     owner: Annotated[OwnerPrincipal, Depends(require_owner)],
     repo: Annotated[RelayRepository, Depends(get_repository)],
-    ai_client: Annotated[XAIClient, Depends(get_ai_client)],
+    ai_client: Annotated[GroqClient, Depends(get_ai_client)],
     _csrf: Annotated[None, Depends(require_csrf)],
 ) -> DraftOut:
     service = OutreachService(repo, ai_client)

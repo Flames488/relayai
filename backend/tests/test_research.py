@@ -6,14 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.integrations.deps import get_ai_client
+from app.integrations.groq_client import AIResponseError, GroqClient
 from app.integrations.repository import SqliteDevRepository
-from app.integrations.xai_client import AIResponseError, XAIClient
 from app.services.research import ResearchService
 from tests.conftest import TEST_EMAIL, TEST_PASSWORD
 
 
 class FakeAI:
-    model = "fake-grok"
+    model = "fake-groq"
 
     def __init__(self, payload: dict[str, Any]) -> None:
         self.payload = payload
@@ -127,7 +127,7 @@ def test_research_api_requires_auth_and_returns_503_when_unconfigured(client: Te
 
 
 def test_research_api_with_mocked_provider_persists_run(client: TestClient) -> None:
-    client.app.dependency_overrides[get_ai_client] = lambda: XAIClient(
+    client.app.dependency_overrides[get_ai_client] = lambda: GroqClient(
         api_key="",
         client=None,
     )

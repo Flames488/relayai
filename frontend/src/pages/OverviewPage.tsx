@@ -178,8 +178,8 @@ export function OverviewPage() {
                 <strong>{readiness.integrations.supabase_configured ? "Configured" : "Dev SQLite fallback"}</strong>
               </li>
               <li>
-                <span>xAI / Grok</span>
-                <strong>{readiness.integrations.xai_configured ? "Configured" : "Not configured"}</strong>
+                <span>Groq</span>
+                <strong>{readiness.integrations.groq_configured ? "Configured" : "Not configured"}</strong>
               </li>
               <li>
                 <span>Telegram Bot</span>

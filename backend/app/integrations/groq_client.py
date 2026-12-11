@@ -1,4 +1,4 @@
-"""Minimal, bounded xAI client used for evidence-only research.
+"""Minimal, bounded Groq client used for evidence-only research.
 
 The client never exposes credentials to the frontend, never executes model
 output, and fails loudly instead of inventing a result.
@@ -20,13 +20,13 @@ class AIResponseError(Exception):
     """Raised when the provider returns an unusable response."""
 
 
-class XAIClient:
+class GroqClient:
     def __init__(
         self,
         *,
         api_key: str,
-        base_url: str = "https://api.x.ai/v1",
-        model: str = "grok-3-mini",
+        base_url: str = "https://api.groq.com/openai/v1",
+        model: str = "llama-3.3-70b-versatile",
         timeout_seconds: float = 45.0,
         max_retries: int = 2,
         client: httpx.Client | None = None,
@@ -39,7 +39,7 @@ class XAIClient:
 
     def complete_json(self, *, system_prompt: str, user_prompt: str) -> dict[str, Any]:
         if not self._api_key:
-            raise AIUnavailableError("XAI_API_KEY is not configured on the backend.")
+            raise AIUnavailableError("GROQ_API_KEY is not configured on the backend.")
 
         payload = {
             "model": self.model,
@@ -80,7 +80,7 @@ class XAIClient:
             raise AIUnavailableError("The AI provider did not return a response.")
         if response.status_code in (401, 403):
             raise AIUnavailableError(
-                "The AI provider rejected the configured credentials. Check XAI_API_KEY."
+                "The AI provider rejected the configured credentials. Check GROQ_API_KEY."
             )
         if response.status_code >= 400:
             raise AIResponseError(

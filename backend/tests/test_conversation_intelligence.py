@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.integrations.deps import get_ai_client
+from app.integrations.groq_client import AIResponseError
 from app.integrations.repository import SqliteDevRepository
-from app.integrations.xai_client import AIResponseError
 from app.main import create_app
 from app.security.passwords import hash_password
 from app.services.conversation_intelligence import ConversationIntelligenceService
@@ -18,7 +18,7 @@ from tests.conftest import TEST_EMAIL, TEST_PASSWORD
 
 
 class FakeAI:
-    model = "fake-grok"
+    model = "fake-groq"
 
     def __init__(self, payload: dict[str, Any]) -> None:
         self.payload = payload

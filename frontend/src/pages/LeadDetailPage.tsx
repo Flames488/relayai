@@ -154,7 +154,7 @@ export function LeadDetailPage() {
       setResearchError(
         err instanceof ApiError
           ? err.message
-          : "Research failed. No result was saved. Check XAI_API_KEY configuration."
+          : "Research failed. No result was saved. Check GROQ_API_KEY configuration."
       );
     } finally {
       setResearchBusy(false);
@@ -386,7 +386,7 @@ export function LeadDetailPage() {
             <h2>Evidence research</h2>
             <p className="muted">
               AI research uses only stored public evidence. It requires{" "}
-              <code>XAI_API_KEY</code> on the backend and never sends messages.
+              <code>GROQ_API_KEY</code> on the backend and never sends messages.
             </p>
           </div>
           <button
@@ -484,7 +484,7 @@ export function LeadDetailPage() {
                 disabled={draftBusy || !lead.contact_email}
                 onClick={() => void handleGenerateDraft()}
               >
-                {draftBusy ? "Generating..." : "Generate draft with Grok"}
+                {draftBusy ? "Generating..." : "Generate draft with Groq"}
               </button>
               {!lead.contact_email && (
                 <span className="muted small">

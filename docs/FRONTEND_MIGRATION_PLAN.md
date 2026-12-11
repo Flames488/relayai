@@ -147,7 +147,7 @@ Remaining: replace demo icons with final brand exports; test install flow on Chr
 | Overview | Real metrics, per-source performance, `/health`, environment, storage backend, TOTP state and integration-readiness booleans |
 | Leads | Real database records; no sample businesses seeded |
 | Discovery | Real Overpass request; results persisted; duplicates skipped; source URL stored |
-| Research | Real xAI call when configured; otherwise honest 503 with no saved result |
+| Research | Real Groq call when configured; otherwise honest 503 with no saved result |
 | Drafts | Real AI or manual drafts; versioning and approval invalidation server-side |
 | Approvals | Real records; pending/approved lists; decisions and single-use send |
 | Email | Real Resend call when configured; idempotent outbound record; failure recorded |

@@ -4,14 +4,14 @@ from typing import Any
 
 import pytest
 
+from app.integrations.groq_client import AIResponseError
 from app.integrations.repository import SqliteDevRepository
-from app.integrations.xai_client import AIResponseError
 from app.services.outreach import OutreachGenerationError, OutreachService
 from tests.conftest import TEST_EMAIL
 
 
 class FakeAI:
-    model = "fake-grok"
+    model = "fake-groq"
 
     def __init__(self, payload: dict[str, Any]) -> None:
         self.payload = payload
@@ -40,7 +40,7 @@ def _research(repo: SqliteDevRepository, lead_id: str) -> None:
     repo.create_research_run(
         {
             "lead_id": lead_id,
-            "model": "fake-grok",
+            "model": "fake-groq",
             "verified_facts": [
                 {
                     "claim": "Listed as a restaurant in Lagos.",

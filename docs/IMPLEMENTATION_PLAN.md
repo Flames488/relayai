@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-10
 **Authoritative sources:** `Relay_Build_Roadmap_Phase_by_Phase.pdf` and `Autonomous_AI_Business_Acquisition_Agent_Master_Prompt_UPDATED.pdf`.
-**Verification:** 62 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
+**Verification:** 66 backend tests pass, Ruff clean, TypeScript clean, production Vite build passes. Servers started and verified locally.
 
 This document tracks what is actually implemented. It does not claim an integration works until it has been exercised. No commit or push was performed.
 
@@ -16,7 +16,7 @@ This document tracks what is actually implemented. It does not claim an integrat
 | 1 | Project foundation | **PARTIAL** | FastAPI, config, logging, `/health`, versioned API, owner auth, CSRF, throttling, TOTP support, React shell. No production deployment or monitoring yet. TOTP disabled locally. |
 | 2 | Database & core API | **PARTIAL** | Canonical Postgres migration + SQLite dev repository; lead/draft/approval/activity/settings APIs; deduplication; audit logs; research/outbound tables added. Real Supabase project not provisioned or RLS-tested. |
 | 3 | Lead discovery | **PARTIAL** | OpenStreetMap/Overpass adapter, bounded four-city search, evidence/provenance, dedup, React discovery form, mocked API tests. Live Overpass call not yet exercised against the public endpoint. |
-| 4 | Research & qualification | **PARTIAL** | xAI adapter, strict JSON schema, evidence-only prompt, fabricated-source stripping, persisted research runs, score/stage update, React research panel. Requires `XAI_API_KEY`; no live call tested. |
+| 4 | Research & qualification | **PARTIAL** | Groq adapter, strict JSON schema, evidence-only prompt, fabricated-source stripping, persisted research runs, score/stage update, React research panel. Requires `GROQ_API_KEY`; no live call tested. |
 | 5 | Outreach drafts | **PARTIAL** | AI draft generator with word/placeholder guards, versioned drafts, editing UI. Requires research + verified contact email. Manual drafts also supported. |
 | 6 | Human approval & Telegram | **PARTIAL** | Durable approvals, exact snapshots, expiry, version invalidation, dashboard approve/reject, single-use consumption. Telegram webhook, allowlist, inline approve/reject, replay protection and commands implemented; live bot configuration not yet tested. |
 | 7 | Email sending & replies | **PARTIAL** | Resend send, idempotency, daily cap, outbound records and delivery UI. Inbound webhook (Svix), idempotent ingestion, lead matching, intent classification, suppression and follow-up cancellation implemented with tests. Live Resend domain/webhook configuration still required. |
@@ -52,7 +52,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - Activity/audit log for lead, draft, research and email state changes.
 - Settings: target scope, categories, first source, daily caps, approval rules.
 - Discovery: Overpass/OpenStreetMap adapter, four bounded Nigerian cities, four categories, source URL/retrieved timestamp, honest `unknown` website status, dedup.
-- Research: xAI JSON adapter, strict schema, untrusted-evidence isolation, fabricated source URLs stripped, research runs persisted, score/stage update.
+- Research: Groq JSON adapter, strict schema, untrusted-evidence isolation, fabricated source URLs stripped, research runs persisted, score/stage update.
 - Draft generation: requires persisted research and a verified contact email; 20–120-word guard; placeholder rejection; evidence summary stored.
 - Email: approval-gated Resend send, idempotency key, daily cap, outbound record, provider ID, failure record, approval consumed, draft marked sent, lead marked contacted.
 - Durable outbox/task primitives for future workers.
@@ -81,7 +81,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - `test_followups.py` — default-off gate, sent-email prerequisite, reply/suppression blocks, step limit and cancellation.
 - `test_system_pause.py` — persisted pause state, send blocking, Telegram `/pause`/`/resume`, Settings API.
 
-**No real Supabase, xAI, Resend, Telegram, or live Overpass call has been verified yet.**
+**No real Supabase, Groq, Resend, Telegram, or live Overpass call has been verified yet.**
 
 ---
 
@@ -99,7 +99,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 - Add manual-review queue UI if live data shows ambiguous records.
 
 ### Phase 4–5
-- Configure `XAI_API_KEY`; run one research and one draft generation against a real lead.
+- Configure `GROQ_API_KEY`; run one research and one draft generation against a real lead.
 - Validate prompt-injection behavior with hostile webpage text fixtures.
 - Add a website-content fetcher with robots.txt and SSRF protections only if evidence quality requires it.
 
@@ -134,7 +134,7 @@ The inbound half of Phase 7 is **not implemented**, so Phase 10 follow-up automa
 | `OWNER_EMAIL`, `OWNER_DISPLAY_NAME`, `OWNER_USERNAME`, `OWNER_PASSWORD_HASH` | Owner identity/auth | Identity configured; password hash already present locally |
 | `TOTP_ENABLED`, `OWNER_TOTP_SECRET`, `OWNER_RECOVERY_CODE_HASHES` | 2FA | TOTP disabled locally |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Durable storage | **Missing** |
-| `XAI_API_KEY`, `XAI_MODEL`, `XAI_BASE_URL` | Research/drafting | **Missing** |
+| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL` | Research/drafting | **Missing** |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Approved email | **Missing** |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_ALLOWED_USER_IDS` | Telegram (not implemented) | **Missing** |
 | `OVERPASS_API_URL`, `OVERPASS_USER_AGENT` | Discovery | Defaults work; no key |
