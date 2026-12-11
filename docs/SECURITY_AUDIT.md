@@ -75,9 +75,9 @@ This audit records what is implemented and what still blocks a live pilot. It do
 
 ### Low
 
-9. **Dependency vulnerability scan not run.**
-   - Dependencies are pinned in `requirements.txt` and `package-lock.json`.
-   - Run `pip-audit` and `npm audit` before pilot.
+9. **Dependency audit partially complete.**
+   - `npm audit --omit=dev` reports **0 vulnerabilities**.
+   - Python dependencies are pinned but `pip-audit` has not been run before pilot.
 
 10. **Backup/restore not exercised.**
     - Supabase backup settings and a restore drill are still required.
