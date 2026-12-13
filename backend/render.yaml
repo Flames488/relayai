@@ -70,6 +70,24 @@ services:
         value: Relay/0.3 (private business-development assistant)
       - key: DISCOVERY_MIN_INTERVAL_SECONDS
         value: "2"
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: AUTOMATION_ENABLED
+        value: "true"
+      - key: AUTOMATION_RUN_TOKEN
+        sync: false
+      - key: AUTOMATION_CITIES
+        value: Lagos,Enugu
+      - key: AUTOMATION_CATEGORIES
+        value: restaurant,hotel
+      - key: AUTOMATION_DISCOVERY_LIMIT
+        value: "8"
+      - key: AUTOMATION_RESEARCH_LIMIT
+        value: "5"
+      - key: AUTOMATION_DRAFT_LIMIT
+        value: "5"
+      - key: AUTOMATION_QUALIFY_MIN_SCORE
+        value: "60"
       - key: FOLLOWUPS_ENABLED
         value: "false"
       - key: FOLLOWUP_GATE_VERIFIED

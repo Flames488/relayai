@@ -76,6 +76,20 @@ class Settings(BaseSettings):
     overpass_user_agent: str = "Relay/0.3 (private business-development assistant)"
     discovery_min_interval_seconds: int = Field(default=2, ge=1, le=60)
 
+    # Optional Google Maps Places API (New) discovery source. Disabled when empty.
+    google_maps_api_key: str = ""
+    google_maps_api_url: str = "https://places.googleapis.com/v1/places:searchText"
+
+    # Scheduled prospecting automation (GitHub Actions / Render Cron call a token endpoint)
+    automation_enabled: bool = True
+    automation_run_token: str = ""
+    automation_cities: str = "Lagos,Enugu"
+    automation_categories: str = "restaurant,hotel"
+    automation_discovery_limit: int = Field(default=8, ge=1, le=25)
+    automation_research_limit: int = Field(default=5, ge=1, le=20)
+    automation_draft_limit: int = Field(default=5, ge=1, le=20)
+    automation_qualify_min_score: float = Field(default=60, ge=0, le=100)
+
     _ephemeral_session_secret: str = PrivateAttr(default="")
     _ephemeral_csrf_secret: str = PrivateAttr(default="")
 
@@ -114,6 +128,18 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def automation_city_list(self) -> list[str]:
+        return [item.strip() for item in self.automation_cities.split(",") if item.strip()]
+
+    @property
+    def automation_category_list(self) -> list[str]:
+        return [
+            item.strip().lower()
+            for item in self.automation_categories.split(",")
+            if item.strip()
+        ]
 
     @property
     def recovery_code_hash_list(self) -> list[str]:

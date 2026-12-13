@@ -28,6 +28,9 @@ for _integration_key in (
     "TELEGRAM_BOT_TOKEN",
     "TELEGRAM_WEBHOOK_SECRET",
     "TELEGRAM_ALLOWED_USER_IDS",
+    "TELEGRAM_DIGEST_TOKEN",
+    "GOOGLE_MAPS_API_KEY",
+    "AUTOMATION_RUN_TOKEN",
 ):
     os.environ[_integration_key] = ""
 

@@ -7,6 +7,7 @@ from app.api.v1 import (
     agents,
     approvals,
     auth,
+    automation,
     conversations,
     discovery,
     drafts,
@@ -23,6 +24,7 @@ api_v1_router = APIRouter()
 api_v1_router.include_router(health.router)
 api_v1_router.include_router(auth.router)
 api_v1_router.include_router(discovery.router)
+api_v1_router.include_router(automation.router)
 api_v1_router.include_router(telegram.router)
 api_v1_router.include_router(webhooks_resend.router)
 api_v1_router.include_router(conversations.router)

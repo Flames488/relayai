@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import Request
 
 from app.core.config import Settings
+from app.integrations.google_maps import GoogleMapsDiscoverySource
 from app.integrations.groq_client import GroqClient
 from app.integrations.overpass import OverpassDiscoverySource
 from app.integrations.repository import RelayRepository, build_repository
@@ -72,4 +73,16 @@ def get_discovery_source(request: Request) -> OverpassDiscoverySource:
             min_interval_seconds=settings.discovery_min_interval_seconds,
         )
         request.app.state.discovery_source = source
+    return source
+
+
+def get_google_maps_source(request: Request) -> GoogleMapsDiscoverySource:
+    source = getattr(request.app.state, "google_maps_source", None)
+    if source is None:
+        settings: Settings = request.app.state.settings
+        source = GoogleMapsDiscoverySource(
+            api_key=settings.google_maps_api_key,
+            api_url=settings.google_maps_api_url,
+        )
+        request.app.state.google_maps_source = source
     return source

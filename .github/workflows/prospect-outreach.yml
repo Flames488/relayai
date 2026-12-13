@@ -1,0 +1,37 @@
+name: Relay daily prospecting and outreach
+
+# Africa/Lagos is UTC+1 all year (no DST), so:
+#   09:00 UTC = 10:00 WAT, 11:00 UTC = 12:00 WAT, 15:00 UTC = 16:00 WAT.
+# GitHub may delay scheduled runs by a few minutes during busy periods.
+on:
+  schedule:
+    - cron: "0 9,11,15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-prospecting
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Run Relay discovery, research, drafting and approval digest
+        env:
+          RELAY_API_BASE_URL: ${{ secrets.RELAY_API_BASE_URL }}
+          AUTOMATION_RUN_TOKEN: ${{ secrets.AUTOMATION_RUN_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELAY_API_BASE_URL" ] || [ -z "$AUTOMATION_RUN_TOKEN" ]; then
+            echo "Set RELAY_API_BASE_URL and AUTOMATION_RUN_TOKEN repository secrets first." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 600 \
+            --retry 2 --retry-delay 30 --retry-all-errors \
+            -X POST "${RELAY_API_BASE_URL%/}/api/v1/automation/run" \
+            -H "X-Automation-Token: $AUTOMATION_RUN_TOKEN"
