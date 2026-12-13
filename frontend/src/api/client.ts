@@ -1,4 +1,12 @@
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ?? "";
+// Vercel serves only static assets, so a relative /api path resolves back to the SPA
+// instead of the FastAPI service. Prefer the build-time VITE_API_BASE_URL and fall
+// back to the public Render origin so production never silently calls itself.
+const PRODUCTION_API_ORIGIN = "https://relayai-m27z.onrender.com";
+const configuredApiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+
+export const API_BASE_URL = (
+  configuredApiBaseUrl || (import.meta.env.PROD ? PRODUCTION_API_ORIGIN : "")
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
