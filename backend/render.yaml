@@ -88,6 +88,16 @@ services:
         value: "5"
       - key: AUTOMATION_QUALIFY_MIN_SCORE
         value: "60"
+      - key: GOOGLE_OAUTH_CLIENT_ID
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_OAUTH_REDIRECT_URI
+        value: https://relayai-m27z.onrender.com/api/v1/integrations/gmail/callback
+      - key: GMAIL_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: GMAIL_OAUTH_STATE_SECRET
+        sync: false
       - key: FOLLOWUPS_ENABLED
         value: "false"
       - key: FOLLOWUP_GATE_VERIFIED

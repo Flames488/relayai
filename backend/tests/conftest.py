@@ -31,6 +31,11 @@ for _integration_key in (
     "TELEGRAM_DIGEST_TOKEN",
     "GOOGLE_MAPS_API_KEY",
     "AUTOMATION_RUN_TOKEN",
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    "GMAIL_TOKEN_ENCRYPTION_KEY",
+    "GMAIL_OAUTH_STATE_SECRET",
 ):
     os.environ[_integration_key] = ""
 

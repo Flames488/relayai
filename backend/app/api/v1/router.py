@@ -13,6 +13,7 @@ from app.api.v1 import (
     drafts,
     followups,
     health,
+    integrations_gmail,
     leads,
     settings,
     system,
@@ -27,6 +28,7 @@ api_v1_router.include_router(discovery.router)
 api_v1_router.include_router(automation.router)
 api_v1_router.include_router(telegram.router)
 api_v1_router.include_router(webhooks_resend.router)
+api_v1_router.include_router(integrations_gmail.router)
 api_v1_router.include_router(conversations.router)
 api_v1_router.include_router(agents.router)
 api_v1_router.include_router(followups.router)
