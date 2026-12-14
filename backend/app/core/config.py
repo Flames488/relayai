@@ -86,6 +86,12 @@ class Settings(BaseSettings):
     google_oauth_redirect_uri: str = ""
     gmail_token_encryption_key: str = ""
     gmail_oauth_state_secret: str = ""
+    # Gmail reply sync (read-only polling)
+    gmail_sync_token: str = ""
+    gmail_sync_previous_token: str = ""
+    gmail_sync_max_messages: int = Field(default=25, ge=1, le=100)
+    gmail_sync_lease_seconds: int = Field(default=300, ge=60, le=3600)
+    gmail_sync_initial_days: int = Field(default=7, ge=1, le=30)
 
     # Scheduled prospecting automation (GitHub Actions / Render Cron call a token endpoint)
     automation_enabled: bool = True

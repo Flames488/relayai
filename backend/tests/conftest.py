@@ -36,6 +36,8 @@ for _integration_key in (
     "GOOGLE_OAUTH_REDIRECT_URI",
     "GMAIL_TOKEN_ENCRYPTION_KEY",
     "GMAIL_OAUTH_STATE_SECRET",
+    "GMAIL_SYNC_TOKEN",
+    "GMAIL_SYNC_PREVIOUS_TOKEN",
 ):
     os.environ[_integration_key] = ""
 

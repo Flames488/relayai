@@ -171,6 +171,9 @@ class RelayRepository(Protocol):
         actor_id: str,
     ) -> dict[str, Any]: ...
     def count_outbound_sent_since(self, since_iso: str) -> int: ...
+    def set_outbound_rfc_message_id(
+        self, outbound_id: str, rfc_message_id: str
+    ) -> None: ...
 
     def is_recovery_code_used(self, code_hash: str) -> bool: ...
     def consume_recovery_code(self, code_hash: str, *, actor_id: str) -> bool: ...
@@ -205,6 +208,25 @@ class RelayRepository(Protocol):
         self, *, state_hash: str, expires_at: str
     ) -> dict[str, Any]: ...
     def consume_gmail_oauth_state(self, *, state_hash: str, now_iso: str) -> bool: ...
+
+    def acquire_gmail_sync_lease(
+        self, *, owner: str, now_iso: str, lease_expires_at: str
+    ) -> bool: ...
+    def release_gmail_sync_lease(self, *, owner: str) -> None: ...
+    def update_gmail_sync_state(
+        self, *, history_id: str, last_synced_at: str, owner: str
+    ) -> bool: ...
+    def set_gmail_connection_status(
+        self, *, status_value: str, actor_id: str
+    ) -> None: ...
+    def get_gmail_thread_link(self, thread_id: str) -> dict[str, Any] | None: ...
+    def save_gmail_thread_link(
+        self, *, thread_id: str, lead_id: str, conversation_id: str | None
+    ) -> dict[str, Any]: ...
+    def find_lead_id_by_rfc_message_id(self, message_id: str) -> str | None: ...
+    def list_outbound_messages_for_lead(
+        self, lead_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]: ...
     def is_system_paused(self) -> bool: ...
     def set_system_paused(
         self, *, paused: bool, reason: str, actor_id: str
@@ -378,6 +400,7 @@ class SqliteDevRepository:
                   delivery_status TEXT NOT NULL DEFAULT 'queued',
                   error_detail TEXT,
                   sent_at TEXT,
+                  rfc_message_id TEXT,
                   created_at TEXT NOT NULL
                 );
 
@@ -483,7 +506,18 @@ class SqliteDevRepository:
                   scopes TEXT NOT NULL DEFAULT '',
                   status TEXT NOT NULL DEFAULT 'connected',
                   connected_at TEXT NOT NULL,
-                  updated_at TEXT NOT NULL
+                  updated_at TEXT NOT NULL,
+                  history_id TEXT,
+                  last_synced_at TEXT,
+                  sync_lease_owner TEXT,
+                  sync_lease_expires_at TEXT
+                );
+
+                CREATE TABLE IF NOT EXISTS gmail_thread_links (
+                  thread_id TEXT PRIMARY KEY,
+                  lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+                  conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+                  created_at TEXT NOT NULL
                 );
 
                 CREATE TABLE IF NOT EXISTS gmail_oauth_states (
@@ -494,6 +528,18 @@ class SqliteDevRepository:
                 );
                 """
             )
+            for table, column, decl in (
+                ("gmail_connections", "history_id", "TEXT"),
+                ("gmail_connections", "last_synced_at", "TEXT"),
+                ("gmail_connections", "sync_lease_owner", "TEXT"),
+                ("gmail_connections", "sync_lease_expires_at", "TEXT"),
+                ("outbound_messages", "rfc_message_id", "TEXT"),
+            ):
+                columns = {
+                    row[1] for row in self._conn.execute(f"PRAGMA table_info({table})").fetchall()
+                }
+                if column not in columns:
+                    self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
             self._conn.commit()
 
     @staticmethod
@@ -1382,8 +1428,9 @@ class SqliteDevRepository:
                 INSERT INTO outbound_messages (
                   id, lead_id, conversation_id, draft_id, approval_id, channel, recipient,
                   subject, body, message_version, idempotency_key, provider,
-                  provider_message_id, delivery_status, error_detail, sent_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  provider_message_id, delivery_status, error_detail, sent_at,
+                  rfc_message_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     outbound_id,
@@ -1402,6 +1449,7 @@ class SqliteDevRepository:
                     data.get("delivery_status", "queued"),
                     data.get("error_detail"),
                     data.get("sent_at"),
+                    data.get("rfc_message_id"),
                     now,
                 ),
             )
@@ -1467,6 +1515,16 @@ class SqliteDevRepository:
                 (since_iso,),
             ).fetchone()
             return int(row["total"])
+
+    def set_outbound_rfc_message_id(
+        self, outbound_id: str, rfc_message_id: str
+    ) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE outbound_messages SET rfc_message_id = ? WHERE id = ?",
+                (rfc_message_id, outbound_id),
+            )
+            self._conn.commit()
 
     def create_research_run(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]:
         run_id = str(uuid.uuid4())
@@ -1873,6 +1931,122 @@ class SqliteDevRepository:
             )
             self._conn.commit()
             return cursor.rowcount == 1
+
+    def acquire_gmail_sync_lease(
+        self, *, owner: str, now_iso: str, lease_expires_at: str
+    ) -> bool:
+        with self._lock:
+            cursor = self._conn.execute(
+                """
+                UPDATE gmail_connections
+                SET sync_lease_owner = ?, sync_lease_expires_at = ?
+                WHERE id = 'owner' AND status = 'connected'
+                  AND (sync_lease_expires_at IS NULL OR sync_lease_expires_at <= ?)
+                """,
+                (owner, lease_expires_at, now_iso),
+            )
+            self._conn.commit()
+            return cursor.rowcount == 1
+
+    def release_gmail_sync_lease(self, *, owner: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE gmail_connections
+                SET sync_lease_owner = NULL, sync_lease_expires_at = NULL
+                WHERE id = 'owner' AND sync_lease_owner = ?
+                """,
+                (owner,),
+            )
+            self._conn.commit()
+
+    def update_gmail_sync_state(
+        self, *, history_id: str, last_synced_at: str, owner: str
+    ) -> bool:
+        with self._lock:
+            cursor = self._conn.execute(
+                """
+                UPDATE gmail_connections
+                SET history_id = ?, last_synced_at = ?, sync_lease_owner = NULL,
+                    sync_lease_expires_at = NULL, updated_at = ?
+                WHERE id = 'owner' AND sync_lease_owner = ?
+                """,
+                (history_id, last_synced_at, _utc_iso(), owner),
+            )
+            self._conn.commit()
+            return cursor.rowcount == 1
+
+    def set_gmail_connection_status(self, *, status_value: str, actor_id: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE gmail_connections
+                SET status = ?, sync_lease_owner = NULL, sync_lease_expires_at = NULL,
+                    updated_at = ?
+                WHERE id = 'owner'
+                """,
+                (status_value, _utc_iso()),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="gmail.status_changed",
+                entity_type="gmail_connection",
+                entity_id="owner",
+                metadata={"status": status_value},
+            )
+            self._conn.commit()
+
+    def get_gmail_thread_link(self, thread_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM gmail_thread_links WHERE thread_id = ?", (thread_id,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def save_gmail_thread_link(
+        self, *, thread_id: str, lead_id: str, conversation_id: str | None
+    ) -> dict[str, Any]:
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO gmail_thread_links (thread_id, lead_id, conversation_id, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(thread_id) DO UPDATE SET
+                  conversation_id = COALESCE(gmail_thread_links.conversation_id, excluded.conversation_id)
+                """,
+                (thread_id, lead_id, conversation_id, _utc_iso()),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM gmail_thread_links WHERE thread_id = ?", (thread_id,)
+            ).fetchone()
+            return dict(row)
+
+    def find_lead_id_by_rfc_message_id(self, message_id: str) -> str | None:
+        normalized = message_id.strip().strip("<>").strip()
+        if not normalized:
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT lead_id FROM outbound_messages
+                WHERE lower(rfc_message_id) = lower(?) OR provider_message_id = ?
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (normalized, normalized),
+            ).fetchone()
+            return str(row["lead_id"]) if row else None
+
+    def list_outbound_messages_for_lead(
+        self, lead_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM outbound_messages WHERE lead_id = ? ORDER BY created_at DESC LIMIT ?",
+                (lead_id, limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def is_system_paused(self) -> bool:
         with self._lock:
@@ -2919,6 +3093,16 @@ class SupabaseRestRepository:
                 return int(suffix)
         return len(response.json())
 
+    def set_outbound_rfc_message_id(
+        self, outbound_id: str, rfc_message_id: str
+    ) -> None:
+        self._request(
+            "PATCH",
+            "outbound_messages",
+            params={"id": f"eq.{outbound_id}"},
+            json_body={"rfc_message_id": rfc_message_id},
+        )
+
     def create_research_run(self, data: dict[str, Any], *, actor_id: str) -> dict[str, Any]:
         created = self._request(
             "POST",
@@ -3246,6 +3430,136 @@ class SupabaseRestRepository:
             json_body={"consumed_at": now_iso},
         ).json()
         return isinstance(updated, list) and len(updated) == 1
+
+    def acquire_gmail_sync_lease(
+        self, *, owner: str, now_iso: str, lease_expires_at: str
+    ) -> bool:
+        updated = self._request(
+            "PATCH",
+            "gmail_connections",
+            params={
+                "id": "eq.owner",
+                "status": "eq.connected",
+                "or": (
+                    "(sync_lease_expires_at.is.null,"
+                    f"sync_lease_expires_at.lte.{now_iso})"
+                ),
+            },
+            extra_headers={"Prefer": "return=representation"},
+            json_body={
+                "sync_lease_owner": owner,
+                "sync_lease_expires_at": lease_expires_at,
+            },
+        ).json()
+        return isinstance(updated, list) and len(updated) == 1
+
+    def release_gmail_sync_lease(self, *, owner: str) -> None:
+        self._request(
+            "PATCH",
+            "gmail_connections",
+            params={"id": "eq.owner", "sync_lease_owner": f"eq.{owner}"},
+            json_body={"sync_lease_owner": None, "sync_lease_expires_at": None},
+        )
+
+    def update_gmail_sync_state(
+        self, *, history_id: str, last_synced_at: str, owner: str
+    ) -> bool:
+        updated = self._request(
+            "PATCH",
+            "gmail_connections",
+            params={"id": "eq.owner", "sync_lease_owner": f"eq.{owner}"},
+            extra_headers={"Prefer": "return=representation"},
+            json_body={
+                "history_id": history_id,
+                "last_synced_at": last_synced_at,
+                "sync_lease_owner": None,
+                "sync_lease_expires_at": None,
+                "updated_at": _utc_iso(),
+            },
+        ).json()
+        return isinstance(updated, list) and len(updated) == 1
+
+    def set_gmail_connection_status(self, *, status_value: str, actor_id: str) -> None:
+        self._request(
+            "PATCH",
+            "gmail_connections",
+            params={"id": "eq.owner"},
+            json_body={
+                "status": status_value,
+                "sync_lease_owner": None,
+                "sync_lease_expires_at": None,
+                "updated_at": _utc_iso(),
+            },
+        )
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="gmail.status_changed",
+            entity_type="gmail_connection",
+            entity_id="owner",
+            metadata={"status": status_value},
+        )
+
+    def get_gmail_thread_link(self, thread_id: str) -> dict[str, Any] | None:
+        rows = self._request(
+            "GET",
+            "gmail_thread_links",
+            params={"thread_id": f"eq.{thread_id}", "select": "*", "limit": "1"},
+        ).json()
+        return rows[0] if rows else None
+
+    def save_gmail_thread_link(
+        self, *, thread_id: str, lead_id: str, conversation_id: str | None
+    ) -> dict[str, Any]:
+        rows = self._request(
+            "POST",
+            "gmail_thread_links",
+            params={"on_conflict": "thread_id"},
+            extra_headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+            json_body={
+                "thread_id": thread_id,
+                "lead_id": lead_id,
+                "conversation_id": conversation_id,
+                "created_at": _utc_iso(),
+            },
+        ).json()
+        if isinstance(rows, list) and rows:
+            return rows[0]
+        existing = self.get_gmail_thread_link(thread_id)
+        return existing or {"thread_id": thread_id, "lead_id": lead_id}
+
+    def find_lead_id_by_rfc_message_id(self, message_id: str) -> str | None:
+        normalized = message_id.strip().strip("<>").strip()
+        if not normalized:
+            return None
+        rows = self._request(
+            "GET",
+            "outbound_messages",
+            params={
+                "select": "lead_id",
+                "or": (
+                    f"(rfc_message_id.ilike.{normalized},"
+                    f"provider_message_id.eq.{normalized})"
+                ),
+                "order": "created_at.desc",
+                "limit": "1",
+            },
+        ).json()
+        return str(rows[0]["lead_id"]) if rows and isinstance(rows[0], dict) else None
+
+    def list_outbound_messages_for_lead(
+        self, lead_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        return self._request(
+            "GET",
+            "outbound_messages",
+            params={
+                "lead_id": f"eq.{lead_id}",
+                "select": "*",
+                "order": "created_at.desc",
+                "limit": str(limit),
+            },
+        ).json()
 
     def is_system_paused(self) -> bool:
         rows = self._request(

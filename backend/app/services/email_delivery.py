@@ -97,6 +97,14 @@ class EmailDeliveryService:
             raise
 
         sent_at = datetime.now(UTC).isoformat()
+        rfc_message_id = result.get("rfc_message_id") if isinstance(result, dict) else None
+        if isinstance(rfc_message_id, str) and rfc_message_id.strip():
+            try:
+                self._repo.set_outbound_rfc_message_id(
+                    outbound["id"], rfc_message_id.strip()
+                )
+            except Exception:
+                pass
         updated = self._repo.update_outbound_message(
             outbound["id"],
             delivery_status="sent",

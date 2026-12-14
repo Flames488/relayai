@@ -99,7 +99,11 @@ class ResendClient:
         provider_message_id = data.get("id") if isinstance(data, dict) else None
         if not provider_message_id:
             raise EmailDeliveryError("Resend did not return a provider message ID.")
-        return {"provider_message_id": str(provider_message_id), "status": "sent"}
+        return {
+            "provider_message_id": str(provider_message_id),
+            "status": "sent",
+            "rfc_message_id": data.get("message_id") if isinstance(data, dict) else None,
+        }
 
     def get_received_email(self, email_id: str) -> dict[str, Any]:
         """Fetch a received email (metadata plus text/html) from the Receiving API.
