@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { fetchSystemReadiness, SystemReadiness } from "../api/auth";
-import { ApiError } from "../api/client";
-import { startGmailConnection } from "../api/gmail";
+import { ApiError, apiRequest } from "../api/client";
+import { getGmailConnectUrl } from "../api/gmail";
 import { DiscoveryOptions, fetchDiscoveryOptions } from "../api/discovery";
 import { listSettings, updateSetting } from "../api/settings";
 
@@ -95,10 +95,16 @@ export function SettingsPage() {
     setError(null);
     setNotice(null);
     try {
-      const destination = await startGmailConnection();
-      window.location.assign(destination);
+      // Confirm the backend session is still valid before leaving the SPA;
+      // top-level navigation then carries the HttpOnly cookie and follows the 302.
+      await apiRequest("/api/v1/auth/me");
+      window.location.assign(getGmailConnectUrl());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not connect Gmail.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to reach the backend API."
+      );
       setGmailConnecting(false);
     }
   }
