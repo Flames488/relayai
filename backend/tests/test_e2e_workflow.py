@@ -69,6 +69,7 @@ class WorkflowAI:
 class WorkflowSender:
     def __init__(self) -> None:
         self.calls = 0
+        self.received_ids: list[str] = []
 
     def send_email(
         self, *, to: str, subject: str, body: str, idempotency_key: str
@@ -76,6 +77,14 @@ class WorkflowSender:
         self.calls += 1
         assert to and subject and body and idempotency_key
         return {"provider_message_id": "re_e2e_1", "status": "sent"}
+
+    def get_received_email(self, email_id: str) -> dict[str, Any]:
+        self.received_ids.append(email_id)
+        return {
+            "id": email_id,
+            "text": "Please unsubscribe me and do not contact us again.",
+            "html": "<p>Please unsubscribe me and do not contact us again.</p>",
+        }
 
 
 def _settings(tmp_path: Path) -> Settings:

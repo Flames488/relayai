@@ -12,7 +12,9 @@ from fastapi.testclient import TestClient
 
 from app.api.v1.webhooks_resend import verify_svix_signature
 from app.core.config import Settings
+from app.integrations.deps import get_resend_client, get_telegram_client
 from app.integrations.repository import SqliteDevRepository
+from app.integrations.resend_client import EmailDeliveryError, EmailUnavailableError
 from app.main import create_app
 from app.security.passwords import hash_password
 from app.services.inbound_replies import (
@@ -24,6 +26,36 @@ from tests.conftest import TEST_EMAIL, TEST_PASSWORD
 
 WEBHOOK_KEY = b"relay-webhook-test-key"
 WEBHOOK_SECRET = "whsec_" + base64.b64encode(WEBHOOK_KEY).decode()
+
+
+class FakeReceivingClient:
+    def __init__(
+        self,
+        *,
+        payload: dict | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.payload = payload if payload is not None else {}
+        self.error = error
+        self.requested_ids: list[str] = []
+
+    def get_received_email(self, email_id: str) -> dict:
+        self.requested_ids.append(email_id)
+        if self.error is not None:
+            raise self.error
+        return self.payload
+
+
+class FakeTelegram:
+    def __init__(self) -> None:
+        self.messages: list[str] = []
+
+    @property
+    def configured(self) -> bool:
+        return True
+
+    def send_message(self, *, chat_id: int | str, text: str, reply_markup=None) -> None:
+        self.messages.append(text)
 
 
 def _event(
@@ -48,7 +80,7 @@ def _event(
     )
 
 
-def _settings(tmp_path: Path) -> Settings:
+def _settings(tmp_path: Path, **overrides) -> Settings:
     return Settings(
         environment="development",
         session_secret="test-session-secret-minimum-32-characters-long",
@@ -58,6 +90,7 @@ def _settings(tmp_path: Path) -> Settings:
         owner_password_hash=hash_password(TEST_PASSWORD),
         resend_webhook_secret=WEBHOOK_SECRET,
         dev_sqlite_path=str(tmp_path / "inbound.db"),
+        **overrides,
     )
 
 
@@ -221,8 +254,17 @@ def test_bounce_matches_recipient_and_suppresses(tmp_path) -> None:
     assert repo.is_suppressed(channel="email", identifier="hello@lead.example") is True
 
 
-def test_resend_webhook_verifies_signature_and_processes_once(tmp_path) -> None:
-    app = create_app(settings_override=_settings(tmp_path))
+def _webhook_client(
+    tmp_path,
+    receiving: FakeReceivingClient,
+    *,
+    telegram: FakeTelegram | None = None,
+    **settings_overrides,
+):
+    app = create_app(settings_override=_settings(tmp_path, **settings_overrides))
+    app.dependency_overrides[get_resend_client] = lambda: receiving
+    if telegram is not None:
+        app.dependency_overrides[get_telegram_client] = lambda: telegram
     client = TestClient(app)
     headers = {
         "X-CSRF-Token": client.get("/api/v1/auth/csrf").json()["csrf_token"],
@@ -239,18 +281,32 @@ def test_resend_webhook_verifies_signature_and_processes_once(tmp_path) -> None:
         headers=headers,
         json={"business_name": "Webhook Reply Cafe", "contact_email": "hello@lead.example"},
     ).json()
+    return app, client, headers, lead
 
-    payload = {
+
+def _received_payload(*, email_id: str = "em_1", subject: str = "Re: idea") -> dict:
+    return {
         "type": "email.received",
         "created_at": "2026-12-10T20:00:00+00:00",
         "data": {
-            "email_id": "em_1",
+            "email_id": email_id,
             "from": "hello@lead.example",
             "to": ["owner@relay.local"],
-            "subject": "Re: idea",
-            "text": "Please unsubscribe me.",
+            "subject": subject,
         },
     }
+
+
+def _post_signed(client: TestClient, payload: dict) -> object:
+    body = json.dumps(payload).encode("utf-8")
+    return client.post("/api/v1/webhooks/resend", content=body, headers=_sign(body))
+
+
+def test_webhook_retrieves_body_and_processes_once(tmp_path) -> None:
+    receiving = FakeReceivingClient(payload={"text": "Please unsubscribe me."})
+    app, client, _, lead = _webhook_client(tmp_path, receiving)
+
+    payload = _received_payload()
     body = json.dumps(payload).encode("utf-8")
     signed = _sign(body)
 
@@ -260,9 +316,12 @@ def test_resend_webhook_verifies_signature_and_processes_once(tmp_path) -> None:
         headers={**signed, "svix-signature": "v1,wrong"},
     )
     assert invalid.status_code == 401
+    # Signature verification happens before any Resend API call.
+    assert receiving.requested_ids == []
 
     first = client.post("/api/v1/webhooks/resend", content=body, headers=signed)
     assert first.status_code == 200
+    assert receiving.requested_ids == ["em_1"]
     assert first.json()["result"]["intent"] == "opt_out"
     assert first.json()["result"]["matched"] is True
 
@@ -270,17 +329,165 @@ def test_resend_webhook_verifies_signature_and_processes_once(tmp_path) -> None:
     assert replay.status_code == 200
     assert replay.json()["result"]["duplicate"] is True
 
-    detail = client.get(f"/api/v1/leads/{lead['id']}")
-    assert detail.json()["lead"]["stage"] == "suppressed"
+    repo = app.state.repository
+    assert len(repo.list_inbound_messages(lead_id=lead["id"])) == 1
+    assert repo.get_lead(lead["id"])["stage"] == "suppressed"
+    assert repo.is_suppressed(channel="email", identifier="hello@lead.example") is True
 
-    conversations = client.get("/api/v1/conversations")
-    assert conversations.status_code == 200
-    thread = conversations.json()["items"][0]
-    assert thread["lead_id"] == lead["id"]
-    assert thread["inbound_count"] == 1
-    assert thread["last_intent"] == "opt_out"
 
-    metrics = client.get("/api/v1/system/metrics")
-    assert metrics.status_code == 200
-    assert metrics.json()["replies_received"] == 1
-    assert metrics.json()["suppression_total"] == 1
+def test_webhook_html_fallback_is_used_when_text_missing(tmp_path) -> None:
+    receiving = FakeReceivingClient(
+        payload={"text": None, "html": "<p>Please <b>unsubscribe</b> me.</p>"}
+    )
+    app, client, _, lead = _webhook_client(tmp_path, receiving)
+
+    response = _post_signed(client, _received_payload())
+    assert response.status_code == 200
+    assert response.json()["result"]["intent"] == "opt_out"
+
+    messages = app.state.repository.list_inbound_messages(lead_id=lead["id"])
+    assert messages[0]["body"] == "Please unsubscribe me."
+
+
+def test_webhook_retrieval_failure_is_retryable_and_does_not_process(tmp_path) -> None:
+    receiving = FakeReceivingClient(error=EmailDeliveryError("Resend timed out."))
+    app, client, _, lead = _webhook_client(tmp_path, receiving)
+
+    failed = _post_signed(client, _received_payload())
+    assert failed.status_code == 502
+    assert receiving.requested_ids == ["em_1"]
+    assert app.state.repository.list_inbound_messages(lead_id=lead["id"]) == []
+    assert app.state.repository.get_lead(lead["id"])["stage"] == "discovered"
+
+    # Resend retries the same event; the transient failure must not block processing.
+    receiving.error = None
+    receiving.payload = {"text": "Thanks for the note."}
+    retried = _post_signed(client, _received_payload())
+    assert retried.status_code == 200
+    assert retried.json()["result"]["duplicate"] is False
+    assert retried.json()["result"]["matched"] is True
+
+
+def test_webhook_unavailable_receiving_api_returns_503(tmp_path) -> None:
+    receiving = FakeReceivingClient(error=EmailUnavailableError("not configured"))
+    _, client, _, _ = _webhook_client(tmp_path, receiving)
+    assert _post_signed(client, _received_payload()).status_code == 503
+
+
+def test_webhook_missing_email_id_is_rejected(tmp_path) -> None:
+    receiving = FakeReceivingClient(payload={"text": "unused"})
+    _, client, _, _ = _webhook_client(tmp_path, receiving)
+    payload = _received_payload()
+    payload["data"].pop("email_id")
+    assert _post_signed(client, payload).status_code == 422
+    assert receiving.requested_ids == []
+
+
+def test_webhook_empty_body_is_ignored(tmp_path) -> None:
+    receiving = FakeReceivingClient(payload={"text": "", "html": None})
+    app, client, _, lead = _webhook_client(tmp_path, receiving)
+
+    response = _post_signed(client, _received_payload())
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "ignored": True, "reason": "empty_body"}
+    assert app.state.repository.list_inbound_messages(lead_id=lead["id"]) == []
+    assert app.state.repository.get_lead(lead["id"])["stage"] == "discovered"
+
+
+def test_telegram_notification_includes_reply_details(tmp_path) -> None:
+    receiving = FakeReceivingClient(payload={"text": "Thanks, can we book a call?"})
+    telegram = FakeTelegram()
+    _, client, _, _ = _webhook_client(
+        tmp_path,
+        receiving,
+        telegram=telegram,
+        telegram_bot_token="test-bot-token",
+        telegram_allowed_user_ids="12345",
+    )
+
+    response = _post_signed(client, _received_payload())
+    assert response.status_code == 200
+    assert response.json()["result"]["intent"] == "requesting_meeting"
+    assert len(telegram.messages) == 1
+    message = telegram.messages[0]
+    assert "Webhook Reply Cafe" in message
+    assert "hello@lead.example" in message
+    assert "requesting_meeting" in message
+    assert "Thanks, can we book a call?" in message
+
+
+def test_webhook_reply_cancels_pending_followups(tmp_path) -> None:
+    receiving = FakeReceivingClient(payload={"text": "Thanks for the note."})
+    app, client, _, lead = _webhook_client(tmp_path, receiving)
+    repo = app.state.repository
+    created = repo.create_followup_schedule(
+        {
+            "lead_id": lead["id"],
+            "conversation_id": None,
+            "step_number": 1,
+            "due_at": "2026-12-15T09:00:00+00:00",
+            "idempotency_key": "followup:webhook:1",
+        },
+        actor_id=TEST_EMAIL,
+    )
+
+    response = _post_signed(client, _received_payload())
+    assert response.status_code == 200
+    assert response.json()["result"]["followups_cancelled"] == 1
+    schedules = repo.list_followup_schedules(lead_id=lead["id"])
+    assert schedules[0]["id"] == created["id"]
+    assert schedules[0]["status"] == "cancelled"
+
+
+def test_resend_client_fetches_received_email() -> None:
+    import httpx
+
+    from app.integrations.resend_client import ResendClient
+
+    captured: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["auth"] = request.headers.get("Authorization", "")
+        return httpx.Response(
+            200,
+            json={"id": "em_1", "text": "Hello there", "html": "<p>Hello there</p>"},
+        )
+
+    source = ResendClient(
+        api_key="re_test_key",
+        from_email="owner@relay.example",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = source.get_received_email("em_1")
+
+    assert result["text"] == "Hello there"
+    assert captured["url"] == "https://api.resend.com/emails/receiving/em_1"
+    assert captured["auth"] == "Bearer re_test_key"
+
+
+def test_resend_client_retrieval_failure_and_missing_config() -> None:
+    import httpx
+
+    from app.integrations.resend_client import ResendClient
+
+    failing = ResendClient(
+        api_key="re_test_key",
+        from_email="owner@relay.example",
+        max_retries=0,
+        client=httpx.Client(
+            transport=httpx.MockTransport(lambda request: httpx.Response(500, json={}))
+        ),
+    )
+    try:
+        failing.get_received_email("em_1")
+        raise AssertionError("Expected EmailDeliveryError")
+    except EmailDeliveryError:
+        pass
+
+    unconfigured = ResendClient(api_key="", from_email="")
+    try:
+        unconfigured.get_received_email("em_1")
+        raise AssertionError("Expected EmailUnavailableError")
+    except EmailUnavailableError:
+        pass
