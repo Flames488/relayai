@@ -46,6 +46,23 @@ def _ensure_configured(settings: Settings) -> None:
         )
 
 
+@router.get("/status")
+def gmail_status(
+    _: Annotated[OwnerPrincipal, Depends(require_owner)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+) -> dict[str, object]:
+    """Owner-only connection summary. Never returns tokens or secrets."""
+    connection = repo.get_gmail_connection()
+    if not connection:
+        return {"connected": False, "status": "disconnected", "account_email": ""}
+    status_value = str(connection.get("status") or "disconnected")
+    return {
+        "connected": status_value == "connected",
+        "status": status_value,
+        "account_email": str(connection.get("account_email") or ""),
+    }
+
+
 @router.get("/connect")
 def connect_gmail(
     _: Annotated[OwnerPrincipal, Depends(require_owner)],

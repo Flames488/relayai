@@ -410,3 +410,30 @@ def test_concurrent_state_consumption_allows_only_one(tmp_path: Path) -> None:
     assert codes.count(302) == 1
     assert codes.count(400) == 5
     assert fake.exchanged == ["concurrent"]
+
+
+def test_status_reports_connection_for_owner_only(tmp_path: Path) -> None:
+    app, client, _ = _client(tmp_path)
+    assert client.get("/api/v1/integrations/gmail/status").status_code == 401
+    _login(client)
+    before = client.get("/api/v1/integrations/gmail/status")
+    assert before.status_code == 200
+    assert before.json() == {
+        "connected": False,
+        "status": "disconnected",
+        "account_email": "",
+    }
+
+    state = _pending_state(app)
+    client.get(
+        f"/api/v1/integrations/gmail/callback?code=c&state={state}",
+        follow_redirects=False,
+    )
+    after = client.get("/api/v1/integrations/gmail/status")
+    assert after.status_code == 200
+    assert after.json() == {
+        "connected": True,
+        "status": "connected",
+        "account_email": "prospect-mailbox@gmail.com",
+    }
+    assert REFRESH_TOKEN not in after.text
