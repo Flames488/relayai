@@ -1,12 +1,14 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { fetchSystemReadiness, SystemReadiness } from "../api/auth";
 import { ApiError } from "../api/client";
+import { startGmailConnection } from "../api/gmail";
 import { DiscoveryOptions, fetchDiscoveryOptions } from "../api/discovery";
 import { listSettings, updateSetting } from "../api/settings";
 
 export function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [gmailConnecting, setGmailConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<SystemReadiness | null>(null);
@@ -85,6 +87,19 @@ export function SettingsPage() {
       setError(err instanceof ApiError ? err.message : "Could not save settings.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleConnectGmail() {
+    setGmailConnecting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const destination = await startGmailConnection();
+      window.location.assign(destination);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not connect Gmail.");
+      setGmailConnecting(false);
     }
   }
 
@@ -222,6 +237,23 @@ export function SettingsPage() {
           </div>
         </form>
       )}
+
+      <article className="card stack">
+        <h2>Gmail connection</h2>
+        <p className="muted small">
+          Connect the owner Gmail mailbox with read-only access. Gmail syncing is not enabled yet.
+        </p>
+        <div className="hero-actions">
+          <button
+            className="btn btn-primary"
+            type="button"
+            onClick={() => void handleConnectGmail()}
+            disabled={gmailConnecting}
+          >
+            {gmailConnecting ? "Redirecting to Google..." : "Connect Gmail"}
+          </button>
+        </div>
+      </article>
 
       {readiness && (
         <article className="card stack">
