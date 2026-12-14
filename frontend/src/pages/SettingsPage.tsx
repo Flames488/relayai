@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { fetchSystemReadiness, SystemReadiness } from "../api/auth";
 import { ApiError, apiRequest } from "../api/client";
-import { getGmailConnectUrl } from "../api/gmail";
+import { getGmailConnectUrl, fetchGmailStatus, GmailStatus } from "../api/gmail";
 import { DiscoveryOptions, fetchDiscoveryOptions } from "../api/discovery";
 import { listSettings, updateSetting } from "../api/settings";
 
@@ -9,6 +9,7 @@ export function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [gmailConnecting, setGmailConnecting] = useState(false);
+  const [gmailStatus, setGmailStatus] = useState<GmailStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<SystemReadiness | null>(null);
@@ -25,10 +26,11 @@ export function SettingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [settings, discoveryOptions, systemReadiness] = await Promise.all([
+      const [settings, discoveryOptions, systemReadiness, gmail] = await Promise.all([
         listSettings(),
         fetchDiscoveryOptions(),
         fetchSystemReadiness(),
+        fetchGmailStatus(),
       ]);
       const target = settings.find((item) => item.key === "target_scope")?.value ?? {};
       const caps = settings.find((item) => item.key === "daily_caps")?.value ?? {};
@@ -43,6 +45,7 @@ export function SettingsPage() {
       setPauseReason(String(control.reason ?? ""));
       setOptions(discoveryOptions);
       setReadiness(systemReadiness);
+      setGmailStatus(gmail);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load workspace settings.");
     } finally {
@@ -53,6 +56,12 @@ export function SettingsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("gmail") === "connected") {
+      setNotice("Gmail connected.");
+    }
+  }, []);
 
   function toggleCategory(value: string) {
     setCategories((current) =>
@@ -249,16 +258,23 @@ export function SettingsPage() {
         <p className="muted small">
           Connect the owner Gmail mailbox with read-only access. Gmail syncing is not enabled yet.
         </p>
-        <div className="hero-actions">
-          <button
-            className="btn btn-primary"
-            type="button"
-            onClick={() => void handleConnectGmail()}
-            disabled={gmailConnecting}
-          >
-            {gmailConnecting ? "Redirecting to Google..." : "Connect Gmail"}
-          </button>
-        </div>
+        {gmailStatus?.connected ? (
+          <p role="status">
+            <strong>Connected</strong>
+            {gmailStatus.account_email ? ` as ${gmailStatus.account_email}` : ""}
+          </p>
+        ) : (
+          <div className="hero-actions">
+            <button
+              className="btn btn-primary"
+              type="button"
+              onClick={() => void handleConnectGmail()}
+              disabled={gmailConnecting}
+            >
+              {gmailConnecting ? "Redirecting to Google..." : "Connect Gmail"}
+            </button>
+          </div>
+        )}
       </article>
 
       {readiness && (
