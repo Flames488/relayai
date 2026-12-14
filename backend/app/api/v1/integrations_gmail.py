@@ -1,21 +1,30 @@
 from __future__ import annotations
 
+import hmac
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
 
 from app.core.config import Settings, get_settings
-from app.integrations.deps import get_google_oauth_client, get_repository
+from app.integrations.deps import (
+    get_ai_client,
+    get_google_oauth_client,
+    get_repository,
+    get_telegram_client,
+)
 from app.integrations.google_oauth import (
     GMAIL_READONLY_SCOPE,
     GoogleOAuthClient,
     GoogleOAuthError,
     GoogleOAuthUnavailableError,
 )
+from app.integrations.groq_client import GroqClient
 from app.integrations.repository import RelayRepository
+from app.integrations.telegram_client import TelegramClient
+from app.security.csrf import require_csrf
 from app.security.dependencies import OwnerPrincipal, require_owner
 from app.security.oauth_state import (
     OAUTH_STATE_TTL_SECONDS,
@@ -24,6 +33,7 @@ from app.security.oauth_state import (
     verify_oauth_state,
 )
 from app.security.token_crypto import TokenCryptoError, encrypt_token
+from app.services.gmail_sync import GmailSyncService
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +71,91 @@ def gmail_status(
         "status": status_value,
         "account_email": str(connection.get("account_email") or ""),
     }
+
+
+def _sync_service(
+    *,
+    repo: RelayRepository,
+    settings: Settings,
+    oauth: GoogleOAuthClient,
+    telegram: TelegramClient,
+    ai_client: GroqClient,
+) -> GmailSyncService:
+    return GmailSyncService(
+        repo=repo,
+        oauth=oauth,
+        settings=settings,
+        telegram=telegram,
+        ai_client=ai_client,
+    )
+
+
+@router.post("/sync")
+def sync_gmail_now(
+    owner: Annotated[OwnerPrincipal, Depends(require_owner)],
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    oauth: Annotated[GoogleOAuthClient, Depends(get_google_oauth_client)],
+    telegram: Annotated[TelegramClient, Depends(get_telegram_client)],
+    ai_client: Annotated[GroqClient, Depends(get_ai_client)],
+    _csrf: Annotated[None, Depends(require_csrf)],
+) -> dict[str, Any]:
+    """Owner-triggered read-only Gmail sync."""
+    try:
+        return _sync_service(
+            repo=repo, settings=settings, oauth=oauth, telegram=telegram, ai_client=ai_client
+        ).run(actor_id=owner.email)
+    except Exception as exc:
+        logger.error("Gmail sync failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Gmail sync failed. Check Render logs.",
+        ) from exc
+
+
+@router.post("/sync/scheduled")
+def sync_gmail_scheduled(
+    repo: Annotated[RelayRepository, Depends(get_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    oauth: Annotated[GoogleOAuthClient, Depends(get_google_oauth_client)],
+    telegram: Annotated[TelegramClient, Depends(get_telegram_client)],
+    ai_client: Annotated[GroqClient, Depends(get_ai_client)],
+    x_gmail_sync_token: Annotated[str, Header(alias="X-Gmail-Sync-Token")] = "",
+) -> dict[str, Any]:
+    """Token-authenticated read-only polling endpoint for the scheduler."""
+    configured = [
+        item.strip()
+        for item in (
+            settings.gmail_sync_token,
+            settings.gmail_sync_previous_token,
+        )
+        if item.strip()
+    ]
+    if not configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="GMAIL_SYNC_TOKEN is not configured.",
+        )
+    provided = x_gmail_sync_token.strip()
+    accepted = False
+    for expected in configured:
+        if provided and hmac.compare_digest(provided, expected):
+            accepted = True
+    if not accepted:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid Gmail sync token.",
+        )
+    try:
+        return _sync_service(
+            repo=repo, settings=settings, oauth=oauth, telegram=telegram, ai_client=ai_client
+        ).run()
+    except Exception as exc:
+        logger.error("Scheduled Gmail sync failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Gmail sync failed. Check Render logs.",
+        ) from exc
 
 
 @router.get("/connect")

@@ -1,0 +1,34 @@
+name: Relay Gmail reply sync
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-gmail-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Trigger read-only Gmail sync
+        env:
+          RELAY_API_BASE_URL: ${{ secrets.RELAY_API_BASE_URL }}
+          GMAIL_SYNC_TOKEN: ${{ secrets.GMAIL_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELAY_API_BASE_URL" ] || [ -z "$GMAIL_SYNC_TOKEN" ]; then
+            echo "Set RELAY_API_BASE_URL and GMAIL_SYNC_TOKEN repository secrets first." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 300 \
+            --retry 2 --retry-delay 20 --retry-all-errors \
+            -X POST "${RELAY_API_BASE_URL%/}/api/v1/integrations/gmail/sync/scheduled" \
+            -H "X-Gmail-Sync-Token: $GMAIL_SYNC_TOKEN"

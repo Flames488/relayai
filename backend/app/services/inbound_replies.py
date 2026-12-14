@@ -45,6 +45,8 @@ class InboundEmailEvent:
     event_type: str
     received_at: str
     raw_payload: dict[str, Any]
+    lead_id: str | None = None
+    strict_match: bool = False
 
 
 def classify_intent(*, event_type: str, subject: str, body: str) -> tuple[str, float]:
@@ -104,7 +106,15 @@ class InboundReplyService:
             subject=event.subject,
             body=event.body,
         )
-        lead = self._repo.find_lead_by_email(event.match_email or event.sender)
+        if event.lead_id:
+            try:
+                lead = self._repo.get_lead(event.lead_id)
+            except Exception:
+                lead = None
+        elif event.strict_match:
+            lead = None
+        else:
+            lead = self._repo.find_lead_by_email(event.match_email or event.sender)
         conversation = (
             self._repo.get_or_create_conversation(lead_id=lead["id"]) if lead else None
         )

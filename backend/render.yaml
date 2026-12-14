@@ -98,6 +98,16 @@ services:
         sync: false
       - key: GMAIL_OAUTH_STATE_SECRET
         sync: false
+      - key: GMAIL_SYNC_TOKEN
+        sync: false
+      - key: GMAIL_SYNC_PREVIOUS_TOKEN
+        sync: false
+      - key: GMAIL_SYNC_MAX_MESSAGES
+        value: "25"
+      - key: GMAIL_SYNC_LEASE_SECONDS
+        value: "300"
+      - key: GMAIL_SYNC_INITIAL_DAYS
+        value: "7"
       - key: FOLLOWUPS_ENABLED
         value: "false"
       - key: FOLLOWUP_GATE_VERIFIED
