@@ -80,6 +80,13 @@ class Settings(BaseSettings):
     google_maps_api_key: str = ""
     google_maps_api_url: str = "https://places.googleapis.com/v1/places:searchText"
 
+    # Gmail integration (OAuth 2.0, read-only scope)
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_oauth_redirect_uri: str = ""
+    gmail_token_encryption_key: str = ""
+    gmail_oauth_state_secret: str = ""
+
     # Scheduled prospecting automation (GitHub Actions / Render Cron call a token endpoint)
     automation_enabled: bool = True
     automation_run_token: str = ""
@@ -128,6 +135,18 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def gmail_oauth_configured(self) -> bool:
+        return bool(
+            self.google_oauth_client_id.strip()
+            and self.google_oauth_client_secret.strip()
+            and self.google_oauth_redirect_uri.strip()
+        )
+
+    @property
+    def effective_gmail_state_secret(self) -> str:
+        return self.gmail_oauth_state_secret.strip() or self.effective_session_secret
 
     @property
     def automation_city_list(self) -> list[str]:

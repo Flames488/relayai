@@ -4,6 +4,7 @@ from fastapi import Request
 
 from app.core.config import Settings
 from app.integrations.google_maps import GoogleMapsDiscoverySource
+from app.integrations.google_oauth import GoogleOAuthClient
 from app.integrations.groq_client import GroqClient
 from app.integrations.overpass import OverpassDiscoverySource
 from app.integrations.repository import RelayRepository, build_repository
@@ -86,3 +87,16 @@ def get_google_maps_source(request: Request) -> GoogleMapsDiscoverySource:
         )
         request.app.state.google_maps_source = source
     return source
+
+
+def get_google_oauth_client(request: Request) -> GoogleOAuthClient:
+    client = getattr(request.app.state, "google_oauth_client", None)
+    if client is None:
+        settings: Settings = request.app.state.settings
+        client = GoogleOAuthClient(
+            client_id=settings.google_oauth_client_id,
+            client_secret=settings.google_oauth_client_secret,
+            redirect_uri=settings.google_oauth_redirect_uri,
+        )
+        request.app.state.google_oauth_client = client
+    return client

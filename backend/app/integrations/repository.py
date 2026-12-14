@@ -197,6 +197,14 @@ class RelayRepository(Protocol):
 
     def list_settings(self) -> list[dict[str, Any]]: ...
     def upsert_setting(self, *, key: str, value: dict[str, Any], updated_by: str) -> dict[str, Any]: ...
+    def get_gmail_connection(self) -> dict[str, Any] | None: ...
+    def upsert_gmail_connection(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]: ...
+    def create_gmail_oauth_state(
+        self, *, state_hash: str, expires_at: str
+    ) -> dict[str, Any]: ...
+    def consume_gmail_oauth_state(self, *, state_hash: str, now_iso: str) -> bool: ...
     def is_system_paused(self) -> bool: ...
     def set_system_paused(
         self, *, paused: bool, reason: str, actor_id: str
@@ -466,6 +474,23 @@ class SqliteDevRepository:
                   value TEXT NOT NULL DEFAULT '{}',
                   updated_by TEXT NOT NULL,
                   updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS gmail_connections (
+                  id TEXT PRIMARY KEY,
+                  account_email TEXT NOT NULL DEFAULT '',
+                  refresh_token_encrypted TEXT NOT NULL,
+                  scopes TEXT NOT NULL DEFAULT '',
+                  status TEXT NOT NULL DEFAULT 'connected',
+                  connected_at TEXT NOT NULL,
+                  updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS gmail_oauth_states (
+                  state_hash TEXT PRIMARY KEY,
+                  created_at TEXT NOT NULL,
+                  expires_at TEXT NOT NULL,
+                  consumed_at TEXT
                 );
                 """
             )
@@ -1760,6 +1785,95 @@ class SqliteDevRepository:
             d["value"] = json.loads(d["value"])
             return d
 
+    def get_gmail_connection(self) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM gmail_connections WHERE id = 'owner'"
+            ).fetchone()
+            return dict(row) if row else None
+
+    def upsert_gmail_connection(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]:
+        now = _utc_iso()
+        account_email = str(data.get("account_email") or "").strip().lower()
+        status_value = str(data.get("status") or "connected").strip()
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT connected_at FROM gmail_connections WHERE id = 'owner'"
+            ).fetchone()
+            connected_at = existing["connected_at"] if existing else now
+            self._conn.execute(
+                """
+                INSERT INTO gmail_connections (
+                  id, account_email, refresh_token_encrypted, scopes, status,
+                  connected_at, updated_at
+                ) VALUES ('owner', ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                  account_email = excluded.account_email,
+                  refresh_token_encrypted = excluded.refresh_token_encrypted,
+                  scopes = excluded.scopes,
+                  status = excluded.status,
+                  updated_at = excluded.updated_at
+                """,
+                (
+                    account_email,
+                    str(data["refresh_token_encrypted"]),
+                    str(data.get("scopes") or ""),
+                    status_value,
+                    connected_at,
+                    now,
+                ),
+            )
+            self._insert_audit_unlocked(
+                actor_type="owner",
+                actor_id=actor_id,
+                action="gmail.connected",
+                entity_type="gmail_connection",
+                entity_id="owner",
+                metadata={"account_email": account_email, "status": status_value},
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM gmail_connections WHERE id = 'owner'"
+            ).fetchone()
+            return dict(row)
+
+    def create_gmail_oauth_state(
+        self, *, state_hash: str, expires_at: str
+    ) -> dict[str, Any]:
+        now = _utc_iso()
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM gmail_oauth_states WHERE expires_at <= ?", (now,)
+            )
+            self._conn.execute(
+                """
+                INSERT INTO gmail_oauth_states (state_hash, created_at, expires_at, consumed_at)
+                VALUES (?, ?, ?, NULL)
+                """,
+                (state_hash, now, expires_at),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM gmail_oauth_states WHERE state_hash = ?", (state_hash,)
+            ).fetchone()
+            return dict(row)
+
+    def consume_gmail_oauth_state(self, *, state_hash: str, now_iso: str) -> bool:
+        # Single atomic conditional UPDATE: concurrent callbacks cannot both win.
+        with self._lock:
+            cursor = self._conn.execute(
+                """
+                UPDATE gmail_oauth_states
+                SET consumed_at = ?
+                WHERE state_hash = ? AND consumed_at IS NULL AND expires_at > ?
+                """,
+                (now_iso, state_hash, now_iso),
+            )
+            self._conn.commit()
+            return cursor.rowcount == 1
+
     def is_system_paused(self) -> bool:
         with self._lock:
             row = self._conn.execute(
@@ -3049,6 +3163,89 @@ class SupabaseRestRepository:
             metadata={"key": key},
         )
         return row
+
+    def get_gmail_connection(self) -> dict[str, Any] | None:
+        rows = self._request(
+            "GET",
+            "gmail_connections",
+            params={"id": "eq.owner", "select": "*", "limit": "1"},
+        ).json()
+        return rows[0] if rows else None
+
+    def upsert_gmail_connection(
+        self, data: dict[str, Any], *, actor_id: str
+    ) -> dict[str, Any]:
+        now = _utc_iso()
+        account_email = str(data.get("account_email") or "").strip().lower()
+        status_value = str(data.get("status") or "connected").strip()
+        existing = self._request(
+            "GET",
+            "gmail_connections",
+            params={"id": "eq.owner", "select": "connected_at", "limit": "1"},
+        ).json()
+        connected_at = existing[0]["connected_at"] if existing else now
+        row = self._request(
+            "POST",
+            "gmail_connections",
+            params={"on_conflict": "id"},
+            extra_headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+            json_body={
+                "id": "owner",
+                "account_email": account_email,
+                "refresh_token_encrypted": str(data["refresh_token_encrypted"]),
+                "scopes": str(data.get("scopes") or ""),
+                "status": status_value,
+                "connected_at": connected_at,
+                "updated_at": now,
+            },
+        ).json()[0]
+        self.write_audit_log(
+            actor_type="owner",
+            actor_id=actor_id,
+            action="gmail.connected",
+            entity_type="gmail_connection",
+            entity_id="owner",
+            metadata={"account_email": account_email, "status": status_value},
+        )
+        return row
+
+    def create_gmail_oauth_state(
+        self, *, state_hash: str, expires_at: str
+    ) -> dict[str, Any]:
+        now = _utc_iso()
+        self._request(
+            "DELETE",
+            "gmail_oauth_states",
+            params={"expires_at": f"lte.{now}"},
+        )
+        row = self._request(
+            "POST",
+            "gmail_oauth_states",
+            extra_headers={"Prefer": "return=representation"},
+            json_body={
+                "state_hash": state_hash,
+                "created_at": now,
+                "expires_at": expires_at,
+                "consumed_at": None,
+            },
+        ).json()
+        return row[0] if isinstance(row, list) and row else {"state_hash": state_hash}
+
+    def consume_gmail_oauth_state(self, *, state_hash: str, now_iso: str) -> bool:
+        # PostgREST PATCH is one conditional UPDATE, so only one concurrent
+        # callback can change consumed_at from NULL.
+        updated = self._request(
+            "PATCH",
+            "gmail_oauth_states",
+            params={
+                "state_hash": f"eq.{state_hash}",
+                "consumed_at": "is.null",
+                "expires_at": f"gt.{now_iso}",
+            },
+            extra_headers={"Prefer": "return=representation"},
+            json_body={"consumed_at": now_iso},
+        ).json()
+        return isinstance(updated, list) and len(updated) == 1
 
     def is_system_paused(self) -> bool:
         rows = self._request(
